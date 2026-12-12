@@ -117,6 +117,7 @@ CREATE TABLE programs (
   type TEXT NOT NULL CHECK (type IN ('cursus', 'ponctuelle')),
   domain TEXT NOT NULL,
   level TEXT NOT NULL,
+  format TEXT NOT NULL DEFAULT 'hybride' CHECK (format IN ('presentiel', 'en_ligne', 'hybride')),
   format_label TEXT NOT NULL,
   duration_label TEXT NOT NULL,
   total_hours INTEGER NOT NULL CHECK (total_hours > 0),
@@ -135,6 +136,8 @@ CREATE TABLE programs (
   prerequisites TEXT NOT NULL DEFAULT '',
   schedule_label TEXT NOT NULL DEFAULT '',
   min_attendance_percent INTEGER NOT NULL DEFAULT 75 CHECK (min_attendance_percent BETWEEN 0 AND 100),
+  -- Texte de recherche : titre, domaine et résumé sans accents ni majuscules (recherche insensible aux accents).
+  search_text TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

@@ -5,14 +5,13 @@ import cookieParser from 'cookie-parser';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { config, isProduction } from './config.ts';
+import { config, dataPath, isProduction } from './config.ts';
 import type { Db } from './db/client.ts';
 import { apiNotFoundHandler, errorHandler } from './http/errors.ts';
 import { createApiLimiters, requestLogger, sameOriginJsonOnly, securityHeaders } from './http/security.ts';
 import { logger } from './logger.ts';
 import type { RouteRecord } from './http/router.ts';
-import { mountAuthRoutes } from './routes/auth.ts';
-import { mountWebhookRoutes } from './routes/webhooks.ts';
+import { mountApiRoutes } from './routes/index.ts';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(projectRoot, 'dist');
@@ -69,19 +68,23 @@ export function createApp(options: CreateAppOptions): Express {
 
   // Les routes sont déclarées avec leur chemin complet (/api/...) : la documentation
   // OpenAPI générée à partir de ces déclarations est donc exacte.
-  const limiters = createApiLimiters();
   const api = express.Router();
-  api.use('/api', limiters.global);
-  api.use('/api/auth', limiters.auth);
-  api.use('/api/verify', limiters.publicVerify);
-  api.use('/api/uploads', limiters.upload);
-  api.use('/api/webhooks', limiters.webhook);
-
-  mountAuthRoutes(api, routeRecords);
-  mountWebhookRoutes(api, routeRecords);
+  mountApiRoutes(api, routeRecords, createApiLimiters());
 
   app.use(api);
   app.use(apiNotFoundHandler);
+
+  // Visuels publics (ré-encodés en WebP, nom de fichier à empreinte : mise en cache définitive).
+  app.use(
+    '/media',
+    express.static(dataPath('public'), {
+      maxAge: '365d',
+      immutable: true,
+      fallthrough: false,
+      index: false,
+      redirect: false,
+    }),
+  );
 
   if (options.vite) {
     app.use(options.vite.middlewares);

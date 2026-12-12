@@ -20,17 +20,20 @@ export function generateSixDigitOtp(): string {
  * alphabet sans 0, O, 1, I, alimenté par le générateur cryptographique.
  */
 export function randomCode(length: number, alphabet: string = TOKEN_ALPHABET): string {
-  const bytes = crypto.randomBytes(length);
-  let out = '';
-  // Rejet simple du biais modulo : on ne garde que des indices strictement inférieurs au plus petit multiple.
+  if (!Number.isInteger(length) || length < 1 || length > 256 || alphabet.length < 2 || alphabet.length > 256) {
+    throw new Error('Paramètres de génération de code invalides.');
+  }
+  // Rejet du biais modulo : seuls les octets strictement inférieurs au plus grand multiple
+  // de la taille de l'alphabet sont utilisés, pour que chaque caractère soit équiprobable.
   const limit = 256 - (256 % alphabet.length);
-  let cursor = 0;
+  let out = '';
   while (out.length < length) {
-    if (cursor >= bytes.length) return randomCode(length, alphabet);
-    const value = bytes[cursor];
-    cursor += 1;
-    if (value === undefined || value >= limit) continue;
-    out += alphabet[value % alphabet.length];
+    for (const value of crypto.randomBytes(length * 2)) {
+      if (value < limit) {
+        out += alphabet[value % alphabet.length];
+        if (out.length === length) break;
+      }
+    }
   }
   return out;
 }

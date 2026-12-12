@@ -64,6 +64,17 @@ const MUTED = '#5B6760';
 const BORDER = '#E3E6E1';
 
 /**
+ * Les boutons ne pointent que vers le site lui-même ou vers une adresse web explicite :
+ * un contenu utilisateur ne peut jamais produire un lien vers un schéma dangereux.
+ */
+function safeButtonUrl(url: string): string | null {
+  const value = url.trim();
+  if (/^\/[^/\\]/.test(value) || value === '/') return value;
+  if (/^https?:\/\/[^\s<>"']+$/i.test(value)) return value;
+  return null;
+}
+
+/**
  * Gabarit unique de tous les e-mails transactionnels. Toutes les valeurs sont
  * échappées avant insertion : aucun nom ni commentaire saisi par un utilisateur
  * ne peut injecter du HTML dans un message.
@@ -83,10 +94,11 @@ export function renderEmail(content: EmailContent): RenderedEmail {
   const codeBlock = content.code
     ? `<div style="font-family:'Courier New',monospace;font-size:28px;font-weight:700;letter-spacing:6px;padding:16px 24px;background:#FAF9F5;border:1px solid #CBD5E1;text-align:center;margin:20px 0;color:${GREEN}">${e(content.code)}</div>`
     : '';
-  const button =
-    content.buttonLabel && content.buttonUrl
-      ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0"><tr><td align="center"><a href="${e(content.buttonUrl)}" style="display:inline-block;background:${GREEN};color:#FFFFFF;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;padding:12px 24px;border-radius:6px">${e(content.buttonLabel)}</a></td></tr></table>`
-      : '';
+  const buttonUrl = content.buttonUrl ? safeButtonUrl(content.buttonUrl) : null;
+  const hasButton = !!content.buttonLabel && buttonUrl !== null;
+  const button = hasButton
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0"><tr><td align="center"><a href="${e(buttonUrl)}" style="display:inline-block;background:${GREEN};color:#FFFFFF;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;padding:12px 24px;border-radius:6px">${e(content.buttonLabel)}</a></td></tr></table>`
+    : '';
 
   const textParts = [
     `Bonjour ${content.greetingName},`,
@@ -96,7 +108,7 @@ export function renderEmail(content: EmailContent): RenderedEmail {
     ...(content.paragraphs ?? []),
     ...(bulletsSource.length > 0 ? bulletsSource.map((b) => `- ${b}`) : []),
     ...detailsSource.map((row) => `${row.label} : ${row.value}`),
-    ...(content.buttonLabel && content.buttonUrl ? [`${content.buttonLabel} : ${content.buttonUrl}`] : []),
+    ...(hasButton ? [`${content.buttonLabel} : ${buttonUrl}`] : []),
     ...(content.note ? [content.note] : []),
   ];
 

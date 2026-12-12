@@ -1,0 +1,175 @@
+import { hashPassword } from '../../server/auth/password.ts';
+import { createSession } from '../../server/auth/session.ts';
+import { searchTextOf } from '../../server/db/repositories/programs.ts';
+import type { Db } from '../../server/db/client.ts';
+import { TEST_PASSWORD, type TestClient, type TestServer } from './test-server.ts';
+
+/**
+ * Données d'essai prêtes à l'emploi. Les tests insèrent directement les lignes dont ils ont
+ * besoin, puis ouvrent une session sans passer par le code à usage unique (testé ailleurs).
+ */
+
+export const TEST_PASSWORD_HASH: string = await hashPassword(TEST_PASSWORD);
+
+export interface UserOverrides {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  role?: 'student' | 'auditor' | 'teacher' | 'pedagogical_lead' | 'finance' | 'admin';
+  academicStatus?: 'prospect' | 'candidat' | 'etudiant_admis' | 'auditeur' | 'diplome';
+  emailVerified?: boolean;
+  isActive?: boolean;
+  teacherTitle?: string;
+}
+
+let userCounter = 0;
+
+export async function createUser(db: Db, overrides: UserOverrides = {}): Promise<{ id: number; email: string }> {
+  userCounter += 1;
+  const role = overrides.role ?? 'student';
+  const email = overrides.email ?? `utilisateur-${userCounter}@exemple.gn`;
+  const row = await db.one<{ id: number }>(
+    `INSERT INTO users (first_name, last_name, phone, email, password_hash, role, academic_status,
+       email_verified, is_active, teacher_title)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+    [
+      overrides.firstName ?? 'Prénom',
+      overrides.lastName ?? `Nom-${userCounter}`,
+      overrides.phone ?? `+2246220000${String(userCounter).padStart(2, '0')}`,
+      email,
+      TEST_PASSWORD_HASH,
+      role,
+      overrides.academicStatus ?? (role === 'auditor' ? 'auditeur' : 'prospect'),
+      overrides.emailVerified ?? true,
+      overrides.isActive ?? true,
+      overrides.teacherTitle ?? '',
+    ],
+  );
+  return { id: row!.id!, email };
+}
+
+const SESSION_HEADERS = { 'User-Agent': 'Test-Navigateur/1.0', 'Accept-Language': 'fr-FR' };
+
+/**
+ * Ouvre une session valide pour un utilisateur et la pose sur un nouveau client HTTP.
+ * Le client envoie les mêmes en-têtes de navigateur que lors de l'ouverture : la session
+ * est en effet liée à l'environnement de navigation (détection du partage de session).
+ */
+export async function sessionFor(server: TestServer, userId: number): Promise<TestClient> {
+  const client = server.client.fork();
+  const session = await createSession(server.db, userId, {
+    ip: '127.0.0.1',
+    userAgent: SESSION_HEADERS['User-Agent'],
+    acceptLanguage: SESSION_HEADERS['Accept-Language'],
+  });
+  client.extraHeaders = { ...SESSION_HEADERS };
+  client.adoptSession(`valmont_session=${session.token}`, session.csrfToken);
+  return client;
+}
+
+export interface ProgramOverrides {
+  code?: string;
+  title?: string;
+  type?: 'cursus' | 'ponctuelle';
+  priceGnf?: number;
+  applicationFeeGnf?: number;
+  registrationFeeGnf?: number;
+  auditEligible?: boolean;
+  isPublished?: boolean;
+  teacherIds?: number[];
+}
+
+let programCounter = 0;
+
+export async function createProgram(db: Db, overrides: ProgramOverrides = {}): Promise<{ id: number; slug: string }> {
+  programCounter += 1;
+  const type = overrides.type ?? 'cursus';
+  const code = overrides.code ?? `TST-${programCounter}`;
+  const slug = `test-${programCounter}`;
+  const title = overrides.title ?? `Formation de test ${programCounter}`;
+  const row = await db.one<{ id: number }>(
+    `INSERT INTO programs (code, slug, title, type, domain, level, format_label, duration_label, total_hours,
+       price_gnf, application_fee_gnf, registration_fee_gnf, audit_eligible, is_published, summary,
+       objectives_json, semesters_json, internships_json, practicals_json, prerequisites, schedule_label,
+       min_attendance_percent, search_text)
+     VALUES ($1, $2, $3, $4, 'Test', 'Niveau test', 'Hybride', '8 semaines', 40, $5, $6, $7, $8, $9,
+       'Formation de test', '[]', '[]', '[]', '[]', 'Aucun', 'Continu', 75, $10)
+     RETURNING id`,
+    [
+      code,
+      slug,
+      title,
+      type,
+      overrides.priceGnf ?? 1_000_000,
+      type === 'ponctuelle' ? 0 : (overrides.applicationFeeGnf ?? 250_000),
+      type === 'ponctuelle' ? 0 : (overrides.registrationFeeGnf ?? 600_000),
+      overrides.auditEligible ?? true,
+      overrides.isPublished ?? true,
+      searchTextOf({ title, domain: 'Test', level: 'Niveau test', summary: 'Formation de test' }),
+    ],
+  );
+  if (!row) throw new Error('Formation de test non créée.');
+  const id = row.id;
+  if (overrides.teacherIds?.length) {
+    for (const [index, userId] of overrides.teacherIds.entries()) {
+      await db.exec('INSERT INTO program_teachers (program_id, user_id, is_main, sort_order) VALUES ($1, $2, $3, $4)', [
+        id,
+        userId,
+        index === 0,
+        index,
+      ]);
+    }
+  }
+  return { id, slug };
+}
+
+export interface LessonSeed {
+  orderIndex: number;
+  title: string;
+  kind?: 'video' | 'document' | 'webinar' | 'quiz' | 'text' | 'link';
+  auditAccessible?: boolean;
+  status?: 'draft' | 'published';
+  durationMinutes?: number;
+  quiz?: unknown;
+}
+
+export async function createModule(
+  db: Db,
+  programId: number,
+  lessons: LessonSeed[] = [],
+  options: { title?: string; orderIndex?: number; sequentialUnlock?: boolean } = {},
+): Promise<number> {
+  const module = await db.one<{ id: number }>(
+    `INSERT INTO modules (program_id, order_index, title, description, sequential_unlock)
+     VALUES ($1, $2, $3, 'Module de test', $4) RETURNING id`,
+    [programId, options.orderIndex ?? 1, options.title ?? 'Module de test', options.sequentialUnlock ?? true],
+  );
+  const moduleId = module!.id!;
+  for (const lesson of lessons) {
+    await db.exec(
+      `INSERT INTO lessons (module_id, order_index, title, kind, duration_minutes, audit_accessible, status,
+         content_body, quiz_json)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'Contenu de la leçon', $8::jsonb)`,
+      [
+        moduleId,
+        lesson.orderIndex,
+        lesson.title,
+        lesson.kind ?? 'text',
+        lesson.durationMinutes ?? 15,
+        lesson.auditAccessible ?? false,
+        lesson.status ?? 'published',
+        lesson.quiz ? JSON.stringify(lesson.quiz) : null,
+      ],
+    );
+  }
+  return moduleId;
+}
+
+/** Petit fichier PNG valide (1 × 1 pixel), pour les essais de versement. */
+export function samplePng(): Buffer {
+  return Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+  );
+}

@@ -80,6 +80,23 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   next();
 };
 
+/**
+ * Authentification facultative : renseigne req.authUser quand une session valide est présente,
+ * sans jamais rejeter la requête (routes publiques enrichies pour un visiteur connecté).
+ */
+export const optionalAuth: RequestHandler = async (req, _res, next) => {
+  const token = readSessionToken(req);
+  if (token) {
+    try {
+      const outcome = await authenticateSession(getDb(req), token, sessionMeta(req));
+      if (outcome.user) req.authUser = outcome.user;
+    } catch {
+      // Session illisible : la requête est traitée comme anonyme.
+    }
+  }
+  next();
+};
+
 /** Droit applicatif obligatoire, en plus de l'authentification. */
 export function requirePermission(...permissions: Permission[]): RequestHandler[] {
   return [

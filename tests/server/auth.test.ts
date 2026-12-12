@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createSession } from '../../server/auth/session.ts';
-import { DEMO_PASSWORD, resetDatabase, startTestServer, type TestServer } from '../helpers/test-server.ts';
+import { TEST_PASSWORD, resetDatabase, startTestServer, type TestServer } from '../helpers/test-server.ts';
 
 let server: TestServer;
 
@@ -22,7 +22,7 @@ const ACCOUNT = {
   lastName: 'Bah',
   phone: '+224 622 45 18 90',
   email: 'aissatou.bah@valmont.edu',
-  password: 'Valmont!Test#2026a',
+  password: TEST_PASSWORD,
   accountIntent: 'student',
   consentWebcamRgpd: true,
 };
@@ -589,5 +589,3 @@ describe('en-têtes de sécurité', () => {
     expect(error.details.map((detail) => detail.field)).toEqual(expect.arrayContaining(['firstName', 'email']));
   });
 });
-
-void DEMO_PASSWORD;

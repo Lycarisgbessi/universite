@@ -132,6 +132,12 @@ export class TestClient {
     return this.cookie;
   }
 
+  /** Pose une session déjà ouverte (créée directement en base), sans passer par la connexion. */
+  adoptSession(cookie: string, csrfToken: string): void {
+    this.cookie = cookie;
+    this.csrfToken = csrfToken;
+  }
+
   /** Ouvre une nouvelle session indépendante en gardant la même adresse de serveur. */
   fork(): TestClient {
     return new TestClient(this.baseUrl);
@@ -166,4 +172,5 @@ export async function startTestServer(): Promise<TestServer> {
   };
 }
 
-export const DEMO_PASSWORD = 'Valmont!2026#Edu';
+/** Mot de passe des comptes de test : il respecte la politique (12 caractères, familles, non courant). */
+export const TEST_PASSWORD = 'Valmont!Test#2026a';
