@@ -32,3 +32,8 @@ export const tooManyRequests = (message: string, retryAfterSeconds?: number): Ap
 
 export const payloadTooLarge = (message = 'Fichier trop volumineux.'): ApiError =>
   new ApiError(413, message, 'PAYLOAD_TOO_LARGE');
+
+/** Un service extérieur indispensable ne répond pas : l'action n'a pas été effectuée, réessayer. */
+export const providerUnavailable = (
+  message = 'Un service extérieur est indisponible. Réessayez dans un instant.',
+): ApiError => new ApiError(503, message, 'PROVIDER_UNAVAILABLE');

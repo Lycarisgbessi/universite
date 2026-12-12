@@ -148,6 +148,18 @@ export function findProgramBySlug(db: Db, slug: string): Promise<ProgramRow | nu
   );
 }
 
+/** Formations recherchées par identifiant, en une seule requête. */
+export async function programsById(db: Db, ids: number[]): Promise<Map<number, ProgramRow>> {
+  const map = new Map<number, ProgramRow>();
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return map;
+  const rows = await db.many<ProgramRow>(`SELECT ${PROGRAM_COLUMNS} FROM programs p WHERE p.id = ANY($1::bigint[])`, [
+    wanted,
+  ]);
+  for (const row of rows) map.set(row.id, row);
+  return map;
+}
+
 export async function uniqueSlug(db: Db, title: string, code: string): Promise<string> {
   const base = slugify(title) || slugify(code) || 'formation';
   let candidate = base;

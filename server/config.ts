@@ -93,6 +93,21 @@ function load(): AppConfig {
     }
   }
 
+  // Le règlement par Stripe ne s'ouvre qu'avec des identifiants de la bonne forme : un démarrage
+  // avec une clef mal reportée est refusé, plutôt que des règlements qui échoueraient plus tard.
+  if (config.PAYMENT_PROVIDER === 'stripe') {
+    const problems: string[] = [];
+    if (!config.STRIPE_SECRET_KEY?.startsWith('sk_')) {
+      problems.push('STRIPE_SECRET_KEY doit être la clef secrète Stripe (débutant par sk_).');
+    }
+    if (!config.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_')) {
+      problems.push('STRIPE_WEBHOOK_SECRET doit être le secret de notification Stripe (débutant par whsec_).');
+    }
+    if (problems.length > 0) {
+      throw new Error(`Configuration Stripe invalide :\n${problems.map((p) => `- ${p}`).join('\n')}`);
+    }
+  }
+
   const resolved: AppConfig = Object.freeze({
     ...config,
     DATA_DIR: path.resolve(config.DATA_DIR!),

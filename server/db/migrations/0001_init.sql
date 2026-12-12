@@ -287,7 +287,9 @@ CREATE TABLE invoices (
   paid_amount_gnf INTEGER NOT NULL DEFAULT 0 CHECK (paid_amount_gnf >= 0),
   status TEXT NOT NULL DEFAULT 'outstanding' CHECK (status IN ('outstanding', 'paid', 'cancelled', 'refunded')),
   issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  due_at TIMESTAMPTZ
+  due_at TIMESTAMPTZ,
+  -- PDF de la facture, chiffré au repos (régénéré à la demande s'il manque).
+  pdf_media_id BIGINT REFERENCES media_assets(id) ON DELETE SET NULL
 );
 CREATE INDEX invoices_user_idx ON invoices (user_id, issued_at DESC);
 CREATE INDEX invoices_status_idx ON invoices (status) WHERE status = 'outstanding';
@@ -338,6 +340,8 @@ CREATE TABLE payments (
   payer_account TEXT NOT NULL DEFAULT '',
   received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   confirmed_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  -- PDF du reçu, chiffré au repos (régénéré à la demande s'il manque).
+  receipt_media_id BIGINT REFERENCES media_assets(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX payments_provider_txn_idx ON payments (provider, provider_txn_id) WHERE provider_txn_id IS NOT NULL;

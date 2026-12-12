@@ -1,3 +1,4 @@
+import { config } from '../config.ts';
 import { escapeHtml } from '../lib/html.ts';
 
 export type EmailTemplateKey =
@@ -6,12 +7,16 @@ export type EmailTemplateKey =
   | 'password_reset'
   | 'security_alert'
   | 'admission_decision'
+  | 'admission_document_rejected'
   | 'payment_receipt'
   | 'installment_reminder'
   | 'audit_conversion'
   | 'exam_summons'
   | 'exam_results'
   | 'session_revoked'
+  | 'transfer_instructions'
+  | 'transfer_proof_rejected'
+  | 'notification'
   | 'welcome';
 
 export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [
@@ -20,12 +25,16 @@ export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [
   'password_reset',
   'security_alert',
   'admission_decision',
+  'admission_document_rejected',
   'payment_receipt',
   'installment_reminder',
   'audit_conversion',
   'exam_summons',
   'exam_results',
   'session_revoked',
+  'transfer_instructions',
+  'transfer_proof_rejected',
+  'notification',
   'welcome',
 ];
 
@@ -66,10 +75,12 @@ const BORDER = '#E3E6E1';
 /**
  * Les boutons ne pointent que vers le site lui-même ou vers une adresse web explicite :
  * un contenu utilisateur ne peut jamais produire un lien vers un schéma dangereux.
+ * Un lien relatif (« /espace-personnel ») est complété par l'adresse publique du site :
+ * dans un e-mail, un lien relatif ne mènerait nulle part.
  */
 function safeButtonUrl(url: string): string | null {
   const value = url.trim();
-  if (/^\/[^/\\]/.test(value) || value === '/') return value;
+  if (/^\/[^/\\]/.test(value) || value === '/') return `${config.APP_URL}${value}`;
   if (/^https?:\/\/[^\s<>"']+$/i.test(value)) return value;
   return null;
 }

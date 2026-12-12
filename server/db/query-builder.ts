@@ -26,6 +26,8 @@ export interface RowWriterOptions {
   jsonColumns?: string[];
   /** Colonnes renvoyées (défaut : toutes). */
   returning?: string;
+  /** Mettre à jour la colonne updated_at (défaut : oui, pour les tables qui en ont une). */
+  touch?: boolean;
 }
 
 /**
@@ -50,7 +52,10 @@ export async function insertRow<T extends pg.QueryResultRow>(
   return inserted;
 }
 
-/** Met à jour une ligne par son identifiant et la renvoie (null si elle n'existe pas). */
+/**
+ * Met à jour une ligne par son identifiant et la renvoie (null si elle n'existe pas).
+ * Sans aucune colonne à modifier ni date de mise à jour à toucher, la ligne est relue.
+ */
 export async function updateRow<T extends pg.QueryResultRow>(
   db: Db,
   table: string,
@@ -61,15 +66,15 @@ export async function updateRow<T extends pg.QueryResultRow>(
   const jsonColumns = options.jsonColumns ?? [];
   const columns = Object.keys(row);
   assertColumns(columns);
-  const assignments =
-    columns.length === 0
-      ? ''
-      : `${columns.map((column, index) => `"${column}" = ${typedPlaceholders(row, jsonColumns)[index]}`).join(', ')}, `;
-  return db.one<T>(
-    `UPDATE ${table} SET ${assignments}updated_at = now() WHERE id = $${columns.length + 1}
-     RETURNING ${options.returning ?? '*'}`,
-    [...prepare(row, jsonColumns), id],
-  );
+  const assignments = columns.map((column, index) => `"${column}" = ${typedPlaceholders(row, jsonColumns)[index]}`);
+  if (options.touch !== false) assignments.push('updated_at = now()');
+  const returning = options.returning ?? '*';
+  const params = [...prepare(row, jsonColumns), id];
+  const statement =
+    assignments.length > 0
+      ? `UPDATE ${table} SET ${assignments.join(', ')} WHERE id = $${columns.length + 1} RETURNING ${returning}`
+      : `SELECT ${returning} FROM ${table} WHERE id = $${columns.length + 1}`;
+  return db.one<T>(statement, params);
 }
 
 /** Ajoute une condition paramétrée à une liste, en renvoyant le numéro de paramètre à utiliser. */

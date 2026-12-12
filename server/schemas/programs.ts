@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { PROGRAM_TYPES } from '../../shared/catalog.ts';
+import { IdParams } from '../http/validate.ts';
+import { optional, required } from './common.ts';
 
-const required = (max: number) => z.string().trim().min(1, 'Ce champ est obligatoire.').max(max);
-const optional = (max: number) => z.string().trim().max(max);
+export { IdParams };
 
 export const PROGRAM_FORMATS = ['presentiel', 'en_ligne', 'hybride'] as const;
 
@@ -85,8 +86,6 @@ export const ProgramSlugParams = z.object({
     .max(120)
     .regex(/^[a-zA-Z0-9-]+$/, 'Identifiant de formation invalide.'),
 });
-
-export const IdParams = z.object({ id: z.coerce.number().int().positive() });
 
 export const CATALOG_DURATIONS = ['courte', 'moyenne', 'longue'] as const;
 

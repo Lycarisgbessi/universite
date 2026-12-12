@@ -16,7 +16,8 @@ process.env.DATABASE_URL = info.url;
 process.env.DATA_DIR = path.join(info.base, 'app-data');
 process.env.TRUST_PROXY = 'loopback';
 process.env.PAYMENT_PROVIDER = 'sandbox';
-// Secret de test, public et sans valeur : il permet d'exercer la vérification des notifications.
+// Secrets de test, publics et sans valeur : ils permettent d'exercer la vérification des notifications.
 process.env.RESEND_WEBHOOK_SECRET = 'test-webhook-secret-0123456789abcdef';
+process.env.SANDBOX_WEBHOOK_SECRET = 'test-sandbox-webhook-secret-0123456789abcdef';
 
 export {};

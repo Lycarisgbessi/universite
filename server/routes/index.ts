@@ -1,7 +1,12 @@
 import type { Router } from 'express';
 import type { ApiLimiters } from '../http/security.ts';
 import type { RouteRecord } from '../http/router.ts';
+import { mountAccountRoutes } from './account.ts';
+import { mountAdmissionRoutes } from './admissions.ts';
 import { mountAuthRoutes } from './auth.ts';
+import { mountEnrollmentRoutes } from './enrollments.ts';
+import { mountFinanceRoutes } from './finance.ts';
+import { mountPaymentRoutes } from './payments.ts';
 import { mountProgramRoutes } from './programs.ts';
 import { mountWebhookRoutes } from './webhooks.ts';
 
@@ -19,5 +24,10 @@ export function mountApiRoutes(api: Router, records: RouteRecord[], limiters: Ap
 
   mountAuthRoutes(api, records);
   mountProgramRoutes(api, records);
+  mountAccountRoutes(api, records);
+  mountEnrollmentRoutes(api, records);
+  mountAdmissionRoutes(api, records);
+  mountPaymentRoutes(api, records);
+  mountFinanceRoutes(api, records);
   mountWebhookRoutes(api, records);
 }

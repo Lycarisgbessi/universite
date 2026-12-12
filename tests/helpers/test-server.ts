@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { createApp } from '../../server/app.ts';
 import { connectDatabase, type Database } from '../../server/db/index.ts';
 import type { Db } from '../../server/db/client.ts';
+import { resetSettingsCache } from '../../server/db/settings.ts';
 
 let database: Database | null = null;
 
@@ -15,6 +16,8 @@ export async function getTestDb(): Promise<Db> {
 
 /** Remet la base à vide entre deux tests (les migrations sont conservées). */
 export async function resetDatabase(): Promise<void> {
+  // Les réglages sont lus avec un cache court : il ne doit pas survivre à la remise à vide.
+  resetSettingsCache();
   const db = await getTestDb();
   const tables = await db.many<{ tablename: string }>(
     `SELECT tablename FROM pg_tables

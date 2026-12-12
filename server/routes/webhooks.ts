@@ -1,13 +1,17 @@
 import express from 'express';
 import type { Request, RequestHandler, Response, Router } from 'express';
 import { z } from 'zod';
-import { config } from '../config.ts';
 import { getDb } from '../auth/middleware.ts';
+import { config } from '../config.ts';
 import { suppressEmail } from '../email/queue.ts';
-import { badRequest, unauthorized } from '../errors.ts';
+import { badRequest, notFound, unauthorized } from '../errors.ts';
 import { registerRoutes, type RouteRecord, type RouteSpec } from '../http/router.ts';
 import { verifyWebhook } from '../lib/webhooks.ts';
 import { logger } from '../logger.ts';
+import { findSandboxSession, sandboxEnabled } from '../payments/sandbox.ts';
+import { stripeEventToNotification, verifyStripeSignature } from '../payments/stripe.ts';
+import { PUBLIC_ID_PATTERN } from '../schemas/common.ts';
+import { processPaymentNotification } from '../services/payment-notifications.ts';
 import { logSecurityEvent } from '../services/security-log.ts';
 
 type Handler = (req: Request, res: Response) => Promise<void>;
@@ -26,9 +30,24 @@ const ResendEventSchema = z.object({
     .optional(),
 });
 
+/** Notification du prestataire simulé : mêmes en-têtes de signature que Resend, corps propre à la plateforme. */
+const SandboxEventSchema = z.object({
+  eventId: z
+    .string()
+    .min(8)
+    .max(120)
+    .regex(/^[A-Za-z0-9_.:-]+$/),
+  orderPublicId: z.string().regex(PUBLIC_ID_PATTERN),
+  outcome: z.enum(['paid', 'failed', 'cancelled']),
+});
+
 function header(req: Request, name: string): string | undefined {
   const value = req.headers[name];
   return typeof value === 'string' ? value : undefined;
+}
+
+function bodyOf(req: Request): string {
+  return Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
 }
 
 function parseJson(text: string): unknown {
@@ -46,7 +65,7 @@ function parseJson(text: string): unknown {
 const resendWebhook: Handler = async (req, res) => {
   if (!config.RESEND_WEBHOOK_SECRET) throw unauthorized('Notifications non configurées.');
 
-  const payload = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
+  const payload = bodyOf(req);
   const headers = {
     id: header(req, 'svix-id'),
     timestamp: header(req, 'svix-timestamp'),
@@ -104,6 +123,80 @@ const resendWebhook: Handler = async (req, res) => {
   res.json({ received: true });
 };
 
+/**
+ * Règlements annoncés par le prestataire simulé, à destination des outils de test et de
+ * démonstration. Le montant pris en compte est celui du registre du prestataire simulé,
+ * jamais celui du message reçu.
+ */
+const sandboxPaymentWebhook: Handler = async (req, res) => {
+  if (!sandboxEnabled() || !config.SANDBOX_WEBHOOK_SECRET) throw unauthorized('Notifications non configurées.');
+
+  const payload = bodyOf(req);
+  const refusal = verifyWebhook({
+    payload,
+    headers: {
+      id: header(req, 'webhook-id'),
+      timestamp: header(req, 'webhook-timestamp'),
+      signature: header(req, 'webhook-signature'),
+    },
+    secret: config.SANDBOX_WEBHOOK_SECRET,
+  });
+  if (refusal) {
+    logger.warn({ reason: refusal, ip: req.ip }, 'Notification du prestataire simulé refusée');
+    throw unauthorized('Signature de notification invalide.');
+  }
+
+  const parsed = SandboxEventSchema.safeParse(parseJson(payload));
+  if (!parsed.success) throw badRequest('Notification illisible.');
+  const db = getDb(req);
+  const session = await findSandboxSession(db, parsed.data.orderPublicId);
+  if (!session) throw notFound('Paiement d’essai introuvable.');
+  const outcome = await processPaymentNotification(db, {
+    eventId: parsed.data.eventId,
+    provider: 'sandbox',
+    eventType: `sandbox.${parsed.data.outcome}`,
+    status: parsed.data.outcome,
+    orderPublicId: parsed.data.orderPublicId,
+    providerRef: session.ref,
+    amountGnf: session.amount_gnf,
+    transactionId: `pi_${session.ref}`,
+    payload,
+  });
+  res.json({ received: true, outcome });
+};
+
+/**
+ * Règlements annoncés par Stripe. Les événements sans effet attendu sont acquittés sans être
+ * traités ; tout le reste passe par le traitement commun des notifications de règlement.
+ */
+const stripePaymentWebhook: Handler = async (req, res) => {
+  if (config.PAYMENT_PROVIDER !== 'stripe' || !config.STRIPE_WEBHOOK_SECRET) {
+    throw unauthorized('Notifications non configurées.');
+  }
+
+  const payload = bodyOf(req);
+  const refusal = verifyStripeSignature({
+    payload,
+    header: header(req, 'stripe-signature'),
+    secret: config.STRIPE_WEBHOOK_SECRET,
+  });
+  if (refusal) {
+    logger.warn({ reason: refusal, ip: req.ip }, 'Notification Stripe refusée');
+    await logSecurityEvent(getDb(req), {
+      eventType: 'payment_webhook_refused',
+      severity: 'warning',
+      ip: req.ip,
+      details: `Notification de règlement refusée : ${refusal}.`,
+    });
+    throw unauthorized('Signature de notification invalide.');
+  }
+
+  const reading = stripeEventToNotification(parseJson(payload));
+  if (!reading.eventId || !reading.eventType) throw badRequest('Notification illisible.');
+  const outcome = reading.notification ? await processPaymentNotification(getDb(req), reading.notification) : 'ignored';
+  res.json({ received: true, outcome });
+};
+
 export function webhookRouteSpecs(): RouteSpec[] {
   return [
     {
@@ -114,6 +207,24 @@ export function webhookRouteSpecs(): RouteSpec[] {
       auth: 'public',
       guard: [rawBody],
       handler: resendWebhook,
+    },
+    {
+      method: 'post',
+      path: '/api/webhooks/payments/sandbox',
+      summary: 'Règlements annoncés par le prestataire simulé ; signature vérifiée (démonstration et tests)',
+      tags: ['Webhooks'],
+      auth: 'public',
+      guard: [rawBody],
+      handler: sandboxPaymentWebhook,
+    },
+    {
+      method: 'post',
+      path: '/api/webhooks/payments/stripe',
+      summary: 'Règlements annoncés par Stripe ; signature vérifiée',
+      tags: ['Webhooks'],
+      auth: 'public',
+      guard: [rawBody],
+      handler: stripePaymentWebhook,
     },
   ];
 }

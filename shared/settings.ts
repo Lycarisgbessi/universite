@@ -35,6 +35,17 @@ export const SettingsSchema = z
     logRetentionMonths: z.number().int().min(12).max(120).default(12),
     paymentOrderTtlMinutes: z.number().int().min(5).max(1440).default(30),
     certificateAutoIssue: z.boolean().default(true),
+
+    // Établissement (en-têtes des documents, pieds de page des e-mails)
+    organizationName: z.string().trim().min(1).max(120).default('Université Valmont'),
+    contactEmail: z.string().trim().max(160).default('scolarite@universite-valmont.edu'),
+    contactPhone: z.string().trim().max(40).default(''),
+    contactAddress: z.string().trim().max(300).default('Conakry, Guinée'),
+
+    // Virement bancaire (instructions remises à l'étudiant)
+    transferBeneficiary: z.string().trim().max(120).default('Université Valmont'),
+    transferBankName: z.string().trim().max(120).default(''),
+    transferBankAccount: z.string().trim().max(120).default(''),
   })
   .refine((s) => s.challengeIntervalMinSec < s.challengeIntervalMaxSec, {
     message: 'L’intervalle minimal de contrôle doit être inférieur à l’intervalle maximal.',
@@ -74,6 +85,13 @@ export const SETTING_GROUPS: Array<{ key: keyof Settings; label: string; group: 
     unit: 'min',
   },
   { key: 'certificateAutoIssue', label: 'Émission automatique des certificats', group: 'Sécurité et paiements' },
+  { key: 'organizationName', label: 'Nom de l’établissement', group: 'Établissement' },
+  { key: 'contactEmail', label: 'Adresse e-mail de contact', group: 'Établissement' },
+  { key: 'contactPhone', label: 'Téléphone de contact', group: 'Établissement' },
+  { key: 'contactAddress', label: 'Adresse postale', group: 'Établissement' },
+  { key: 'transferBeneficiary', label: 'Bénéficiaire du virement', group: 'Établissement' },
+  { key: 'transferBankName', label: 'Banque de l’établissement', group: 'Établissement' },
+  { key: 'transferBankAccount', label: 'RIB ou IBAN de l’établissement', group: 'Établissement' },
 ];
 
 export const CAPTURE_POLICY_LABELS: Record<Settings['attendanceCapturePolicy'], string> = {

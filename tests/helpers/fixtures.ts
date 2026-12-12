@@ -2,7 +2,7 @@ import { hashPassword } from '../../server/auth/password.ts';
 import { createSession } from '../../server/auth/session.ts';
 import { searchTextOf } from '../../server/db/repositories/programs.ts';
 import type { Db } from '../../server/db/client.ts';
-import { TEST_PASSWORD, type TestClient, type TestServer } from './test-server.ts';
+import { TEST_PASSWORD, type TestClient, type TestResponse, type TestServer } from './test-server.ts';
 
 /**
  * Données d'essai prêtes à l'emploi. Les tests insèrent directement les lignes dont ils ont
@@ -172,4 +172,24 @@ export function samplePng(): Buffer {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
     'base64',
   );
+}
+
+/** Petit fichier PDF (structure minimale), reconnu à son en-tête « %PDF ». */
+export function samplePdf(): Buffer {
+  return Buffer.from(
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n' +
+      'trailer<</Root 1 0 R/Size 3>>\n%%EOF\n',
+    'latin1',
+  );
+}
+
+/** Envoie un versement de fichier (formulaire multipart, comme le fait le navigateur). */
+export function uploadFile(
+  client: TestClient,
+  path: string,
+  file: { name: string; type: string; buffer: Buffer },
+): Promise<TestResponse> {
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(file.buffer)], { type: file.type }), file.name);
+  return client.request('POST', path, { body: form });
 }

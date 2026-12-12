@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
+import { UniqueConstraintError } from '../db/client.ts';
 import { ApiError } from '../errors.ts';
 
 /** Répond en JSON pour toute route API inconnue, et laisse passer les autres chemins. */
@@ -38,6 +39,12 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req: Request, re
 
   const anyErr = err as { type?: string; code?: string; message?: string; status?: number; expose?: boolean };
 
+  // Deux actions identiques arrivées en même temps : la seconde n'a rien modifié.
+  if (err instanceof UniqueConstraintError) {
+    respond(409, 'Cette action a déjà été effectuée : la donnée existe déjà.', 'CONFLICT');
+    return;
+  }
+
   if (anyErr?.type === 'entity.too.large') {
     respond(413, 'Requête trop volumineuse.', 'PAYLOAD_TOO_LARGE');
     return;
@@ -54,8 +61,17 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req: Request, re
     respond(400, 'Fichier inattendu ou trop nombreux.', 'BAD_REQUEST');
     return;
   }
-  if (typeof anyErr?.status === 'number' && anyErr.status >= 400 && anyErr.status < 500 && anyErr.expose) {
-    respond(anyErr.status, anyErr.message ?? 'Requête invalide.', 'BAD_REQUEST');
+  // Erreur de requête issue d'un intergiciel (fichier statique absent ou refusé…). Le statut est
+  // conservé ; le message interne ne part jamais quand l'erreur est marquée non publiable.
+  if (typeof anyErr?.status === 'number' && anyErr.status >= 400 && anyErr.status < 500) {
+    const status = anyErr.status;
+    const message = anyErr.expose
+      ? (anyErr.message ?? 'Requête invalide.')
+      : status === 404
+        ? 'Ressource introuvable.'
+        : 'Ressource non accessible.';
+    const code = status === 404 ? 'NOT_FOUND' : status === 403 ? 'FORBIDDEN' : 'BAD_REQUEST';
+    respond(status, message, code);
     return;
   }
 

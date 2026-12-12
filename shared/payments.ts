@@ -17,8 +17,8 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   carte_bancaire: 'Carte bancaire',
 };
 
-/** Méthodes réellement traitables aujourd'hui par la plateforme. */
-export const ACTIVE_PAYMENT_METHODS: readonly PaymentMethod[] = ['virement', 'carte_bancaire'];
+/** Moyens de règlement réellement traités par la plateforme ; les autres sont refusés par le serveur. */
+export const ACTIVE_PAYMENT_METHODS = ['virement', 'carte_bancaire'] as const satisfies readonly PaymentMethod[];
 
 export const PAYMENT_METHOD_HINTS: Record<PaymentMethod, string> = {
   orange_money: 'Numéro Orange Money +224 62x…',
