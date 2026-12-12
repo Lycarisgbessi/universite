@@ -3,6 +3,8 @@ import {
   computeAttendancePercent,
   computeAuditStatus,
   computeInstallmentAccessBlocked,
+  computeProgressPercent,
+  isLessonOpenToTrack,
 } from '../../shared/academicRules.ts';
 import type {
   AuditInfoDto,
@@ -15,6 +17,8 @@ import type { Db } from '../db/client.ts';
 import { getSettings } from '../db/settings.ts';
 import { insertRow, updateRow } from '../db/query-builder.ts';
 import * as enrollments from '../db/repositories/enrollments.ts';
+import { publishedLessonsByProgram } from '../db/repositories/lessons.ts';
+import type { RuleLesson } from '../db/repositories/lessons.ts';
 import { programsById } from '../db/repositories/programs.ts';
 import { badRequest, conflict, notFound } from '../errors.ts';
 import type { ProgramRow } from '../lib/serializers.ts';
@@ -113,6 +117,8 @@ export async function activateCertifiedEnrollment(
      WHERE id = $1 AND academic_status IN ('prospect', 'candidat', 'auditeur')`,
     [userId],
   );
+  // La voie certifiante ouvre plus de leçons que la voie d'audit : la progression est recalculée.
+  await refreshProgress(tx, enrollment.id);
 
   if (plan === 'installments') {
     // Un seul échéancier par inscription : tout ancien planning en attente est retiré.
@@ -347,10 +353,14 @@ export async function toEnrollmentDtos(
     rows.map((row) => row.program_id),
   );
   const ids = rows.map((row) => row.id);
-  const [completed, installments, attendance] = await Promise.all([
+  const [completed, installments, attendance, published] = await Promise.all([
     enrollments.completedLessonIds(db, ids),
     enrollments.listInstallments(db, ids),
     enrollments.attendanceTotals(db, [userId]),
+    publishedLessonsByProgram(
+      db,
+      rows.map((row) => row.program_id),
+    ),
   ]);
 
   return rows.map((row) => {
@@ -358,6 +368,7 @@ export async function toEnrollmentDtos(
     const audit = auditInfoOf(row, program?.audit_days ?? settings.auditDefaultDays);
     const status: EnrollmentDisplayStatus = audit?.isExpired ? 'audit_expired' : row.status;
     const totals = attendance.get(`${row.user_id}:${row.program_id}`);
+    const completedLessonIds = completed.get(row.id) ?? [];
     return {
       id: row.id,
       programId: row.program_id,
@@ -374,9 +385,10 @@ export async function toEnrollmentDtos(
             ? 'Votre période d’audit libre est terminée. Passez en voie certifiante pour conserver votre progression.'
             : null,
       paymentPlan: row.payment_plan,
-      progressPercent: row.progress_percent,
+      // Toujours recalculée : l’ajout ou le retrait d’une leçon change la part terminée.
+      progressPercent: progressOf(row, completedLessonIds, published.get(row.program_id) ?? []),
       attendancePercent: computeAttendancePercent(totals?.verified_seconds ?? 0, totals?.watched_seconds ?? 0),
-      completedLessonIds: completed.get(row.id) ?? [],
+      completedLessonIds,
       audit,
       installments: (installments.get(row.id) ?? []).map((installment) =>
         toInstallmentDto(installment, settings.installmentGraceDays),
@@ -387,4 +399,34 @@ export async function toEnrollmentDtos(
       completedAt: row.completed_at ? row.completed_at.toISOString() : null,
     };
   });
+}
+
+/**
+ * Progression d’une inscription : part des leçons ouvertes à sa voie qui sont terminées.
+ * Une leçon terminée puis retirée du cursus ne compte plus.
+ */
+export function progressOf(
+  enrollment: Pick<EnrollmentRow, 'track'>,
+  completedLessonIds: readonly number[],
+  publishedLessons: readonly RuleLesson[],
+): number {
+  const open = new Set(
+    publishedLessons.filter((lesson) => isLessonOpenToTrack(lesson, enrollment.track)).map((lesson) => lesson.id),
+  );
+  return computeProgressPercent(completedLessonIds.filter((id) => open.has(id)).length, open.size);
+}
+
+/** Recalcule et enregistre la progression d’une inscription (à appeler dans la transaction qui la modifie). */
+export async function refreshProgress(tx: Db, enrollmentId: number): Promise<number> {
+  const row = await enrollments.findEnrollmentById(tx, enrollmentId);
+  if (!row) throw notFound('Inscription introuvable.');
+  const [completed, published] = await Promise.all([
+    enrollments.completedLessonIds(tx, [enrollmentId]),
+    publishedLessonsByProgram(tx, [row.program_id]),
+  ]);
+  const percent = progressOf(row, completed.get(enrollmentId) ?? [], published.get(row.program_id) ?? []);
+  if (percent !== row.progress_percent) {
+    await tx.exec('UPDATE enrollments SET progress_percent = $2 WHERE id = $1', [enrollmentId, percent]);
+  }
+  return percent;
 }

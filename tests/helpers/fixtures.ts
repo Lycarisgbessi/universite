@@ -166,6 +166,74 @@ export async function createModule(
   return moduleId;
 }
 
+export interface SeededLesson {
+  id: number;
+  orderIndex: number;
+  title: string;
+}
+
+export interface SeededModule {
+  id: number;
+  lessons: SeededLesson[];
+}
+
+export interface ModuleSeed {
+  title?: string;
+  sequentialUnlock?: boolean;
+  lessons: LessonSeed[];
+}
+
+/**
+ * Implante un cursus (modules et leçons, dans l'ordre donné) et renvoie l'identifiant de chaque
+ * module et de chaque leçon, pour les désigner dans les tests.
+ */
+export async function seedCurriculum(db: Db, programId: number, modules: ModuleSeed[]): Promise<SeededModule[]> {
+  const seeded: SeededModule[] = [];
+  for (const [index, seed] of modules.entries()) {
+    const id = await createModule(db, programId, seed.lessons, {
+      title: seed.title,
+      orderIndex: index + 1,
+      sequentialUnlock: seed.sequentialUnlock ?? true,
+    });
+    const rows = await db.many<{ id: number; order_index: number; title: string }>(
+      'SELECT id, order_index, title FROM lessons WHERE module_id = $1 ORDER BY order_index ASC, id ASC',
+      [id],
+    );
+    seeded.push({
+      id,
+      lessons: rows.map((row) => ({ id: row.id, orderIndex: row.order_index, title: row.title })),
+    });
+  }
+  return seeded;
+}
+
+export interface EnrollmentSeed {
+  track?: 'audit' | 'certified';
+  status?: 'active' | 'blocked_payment' | 'completed' | 'archived';
+  /** Âge de la voie d'audit, en jours (au-delà de la durée de la formation, elle est expirée). */
+  auditAgeDays?: number;
+}
+
+/** Inscrit un compte à une formation, sans passer par l'admission ni le paiement (testés ailleurs). */
+export async function enrollUser(
+  db: Db,
+  userId: number,
+  programId: number,
+  seed: EnrollmentSeed = {},
+): Promise<number> {
+  const track = seed.track ?? 'certified';
+  const row = await db.one<{ id: number }>(
+    `INSERT INTO enrollments (user_id, program_id, track, status, payment_plan, audit_started_at, audit_expires_at)
+     VALUES ($1, $2, $3, $4, 'full',
+             CASE WHEN $3::text = 'audit' THEN now() - ($5::int * interval '1 day') END,
+             CASE WHEN $3::text = 'audit' THEN now() - ($5::int * interval '1 day')
+                   + (SELECT audit_days FROM programs WHERE id = $2) * interval '1 day' END)
+     RETURNING id`,
+    [userId, programId, track, seed.status ?? 'active', seed.auditAgeDays ?? 0],
+  );
+  return row!.id!;
+}
+
 /** Petit fichier PNG valide (1 × 1 pixel), pour les essais de versement. */
 export function samplePng(): Buffer {
   return Buffer.from(

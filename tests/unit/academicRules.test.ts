@@ -11,8 +11,13 @@ import {
   formatCurrencyGnf,
   formatDocumentNumber,
   formatScoreOutOf20,
+  gradeQuiz,
+  isLessonOpenToTrack,
   isLessonUnlocked,
   isOtpExpired,
+  lessonCompletionRule,
+  lessonLockReason,
+  requiredWatchSeconds,
   validateInternationalPhone,
   validatePasswordPolicy,
 } from '../../shared/academicRules.ts';
@@ -206,5 +211,116 @@ describe('assiduité et progression', () => {
     expect(isLessonUnlocked(order, 3, done, true)).toBe(false);
     expect(isLessonUnlocked(order, 3, done, false)).toBe(true);
     expect(isLessonUnlocked(order, 99, done, true)).toBe(false);
+  });
+});
+
+describe('salle de cours : leçons ouvertes et verrous', () => {
+  const lesson = { id: 3, kind: 'text', auditAccessible: true, status: 'published' };
+
+  it('n’ouvre à la voie d’audit ni le contenu réservé, ni les auto-évaluations, ni aucun brouillon', () => {
+    expect(isLessonOpenToTrack({ kind: 'video', auditAccessible: true }, 'certified')).toBe(true);
+    expect(isLessonOpenToTrack({ kind: 'video', auditAccessible: false }, 'certified')).toBe(true);
+    expect(isLessonOpenToTrack({ kind: 'quiz', auditAccessible: false }, 'certified')).toBe(true);
+    expect(isLessonOpenToTrack({ kind: 'video', auditAccessible: true }, 'audit')).toBe(true);
+    expect(isLessonOpenToTrack({ kind: 'video', auditAccessible: false }, 'audit')).toBe(false);
+    expect(isLessonOpenToTrack({ kind: 'quiz', auditAccessible: true }, 'audit')).toBe(false);
+    // Statut absent : publié par défaut ; brouillon : jamais ouvert, quelle que soit la voie.
+    expect(isLessonOpenToTrack({ kind: 'text', auditAccessible: true }, 'audit')).toBe(true);
+    for (const track of ['audit', 'certified'] as const) {
+      expect(isLessonOpenToTrack({ ...lesson, status: 'draft' }, track)).toBe(false);
+    }
+  });
+
+  it('verrouille dans l’ordre du module, en ne comptant que les leçons ouvertes à la voie', () => {
+    const done = new Set([1]);
+    const lockOf = (track: 'audit' | 'certified', openLessonIdsOfModule: number[], moduleSequentialUnlock = true) =>
+      lessonLockReason({
+        lesson,
+        track,
+        moduleSequentialUnlock,
+        openLessonIdsOfModule,
+        completedLessonIds: done,
+      });
+    // Chapitre 2 réservé : ouvert en voie certifiante, il bloque le chapitre 3…
+    expect(lockOf('certified', [1, 2, 3])).toBe('previous_incomplete');
+    // …sauté en voie d'audit, il ne bloque plus rien.
+    expect(lockOf('audit', [1, 3])).toBeNull();
+    // Sans déverrouillage séquentiel, tout le module est ouvert.
+    expect(lockOf('certified', [1, 2, 3], false)).toBeNull();
+    // Une leçon hors du module n'est jamais accessible par défaut.
+    expect(lockOf('certified', [1, 2])).toBe('previous_incomplete');
+  });
+
+  it('distingue un contenu fermé à la voie d’une étape précédente non terminée', () => {
+    // Le chapitre 3 suit deux chapitres terminés : il est ouvert, sauf si la voie le lui ferme.
+    const input = {
+      track: 'audit' as const,
+      openLessonIdsOfModule: [1, 2, 3],
+      completedLessonIds: new Set([1, 2]),
+    };
+    expect(lessonLockReason({ ...input, lesson, moduleSequentialUnlock: true })).toBeNull();
+    // Une étape précédente non terminée : verrou de séquence…
+    expect(lessonLockReason({ ...input, completedLessonIds: new Set([1]), lesson, moduleSequentialUnlock: true })).toBe(
+      'previous_incomplete',
+    );
+    // …tandis qu'un contenu fermé à la voie porte son propre motif, quoi qu'il en soit de la séquence.
+    expect(
+      lessonLockReason({ ...input, lesson: { ...lesson, auditAccessible: false }, moduleSequentialUnlock: true }),
+    ).toBe('audit_locked');
+    expect(
+      lessonLockReason({
+        ...input,
+        completedLessonIds: new Set<number>(),
+        lesson: { ...lesson, kind: 'quiz' },
+        moduleSequentialUnlock: true,
+      }),
+    ).toBe('quiz_in_audit');
+  });
+
+  it('fixe le temps de suivi exigé à une part de la durée, jamais moins d’une seconde', () => {
+    expect(requiredWatchSeconds(15, 80)).toBe(720);
+    expect(requiredWatchSeconds(2, 80)).toBe(96);
+    expect(requiredWatchSeconds(2, 33)).toBe(40);
+    // Un réglage hors bornes ne peut ni annuler ni dépasser la durée de la leçon.
+    expect(requiredWatchSeconds(10, 150)).toBe(600);
+    expect(requiredWatchSeconds(1, 0)).toBe(1);
+    expect(requiredWatchSeconds(10, Number.NaN)).toBe(1);
+  });
+
+  it('valide par le temps, par la soumission ou par la présence selon la nature de la leçon', () => {
+    expect(lessonCompletionRule('video')).toBe('watch');
+    expect(lessonCompletionRule('document')).toBe('watch');
+    expect(lessonCompletionRule('text')).toBe('watch');
+    expect(lessonCompletionRule('link')).toBe('watch');
+    expect(lessonCompletionRule('quiz')).toBe('quiz');
+    expect(lessonCompletionRule('webinar')).toBe('presence');
+  });
+});
+
+describe('salle de cours : correction d’une auto-évaluation', () => {
+  const questions = [
+    { id: 'q1', question: 'A ?', options: ['a', 'b'], correctIndex: 1, explanation: 'Parce que A.' },
+    { id: 'q2', question: 'B ?', options: ['a', 'b', 'c'], correctIndex: 0, explanation: 'Parce que B.' },
+    { id: 'q3', question: 'C ?', options: ['a', 'b'], correctIndex: 1, explanation: 'Parce que C.' },
+  ];
+
+  it('corrige chaque question et rend son explication', () => {
+    const graded = gradeQuiz(questions, { q1: 1, q2: 2, q3: 99 });
+    expect(graded).toMatchObject({ scorePercent: 33, correctCount: 1, totalQuestions: 3 });
+    expect(graded.feedback).toEqual([
+      { id: 'q1', selected: 1, correctIndex: 1, isCorrect: true, explanation: 'Parce que A.' },
+      { id: 'q2', selected: 2, correctIndex: 0, isCorrect: false, explanation: 'Parce que B.' },
+      { id: 'q3', selected: 99, correctIndex: 1, isCorrect: false, explanation: 'Parce que C.' },
+    ]);
+  });
+
+  it('compte fausse toute question sans réponse, sans jamais lire une propriété héritée', () => {
+    const none = gradeQuiz(questions, {});
+    expect(none).toMatchObject({ scorePercent: 0, correctCount: 0, totalQuestions: 3 });
+    expect(none.feedback.map((item) => item.selected)).toEqual([-1, -1, -1]);
+
+    const inherited: Record<string, number> = Object.create({ q1: 1, q2: 0, q3: 1 });
+    expect(gradeQuiz(questions, inherited).correctCount).toBe(0);
+    expect(gradeQuiz(questions, { q1: 1 }).feedback.map((item) => item.isCorrect)).toEqual([true, false, false]);
   });
 });

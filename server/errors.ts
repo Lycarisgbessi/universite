@@ -27,6 +27,10 @@ export const conflict = (message: string): ApiError => new ApiError(409, message
 
 export const locked = (message: string): ApiError => new ApiError(423, message, 'LOCKED');
 
+/** Requête bien formée mais inapplicable en l'état (étape préalable manquante, règle non satisfaite). */
+export const unprocessable = (message: string, details?: unknown): ApiError =>
+  new ApiError(422, message, 'UNPROCESSABLE', details);
+
 export const tooManyRequests = (message: string, retryAfterSeconds?: number): ApiError =>
   new ApiError(429, message, 'TOO_MANY_REQUESTS', retryAfterSeconds ? { retryAfterSeconds } : undefined);
 

@@ -44,6 +44,11 @@ export interface RequestOptions {
   raw?: string;
 }
 
+/** Corps d'une réponse, typé comme ce que l'API est censée renvoyer (à vérifier par les assertions). */
+export function bodyAs<T>(response: TestResponse): T {
+  return response.body as T;
+}
+
 /** Client HTTP qui conserve le cookie de session et le jeton CSRF, comme le ferait un navigateur. */
 export class TestClient {
   private readonly baseUrl: string;
@@ -105,7 +110,8 @@ export class TestClient {
       body = { raw: text };
     }
     // L'ouverture de session renvoie le jeton CSRF que le navigateur garderait en mémoire.
-    if (typeof body.csrfToken === 'string') {
+    // (Une réponse peut n'être qu'un « null » JSON.)
+    if (typeof body?.csrfToken === 'string') {
       this.csrfToken = body.csrfToken;
     }
     return { status: response.status, body, headers: response.headers, text };

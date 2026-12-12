@@ -293,6 +293,124 @@ export function isLessonUnlocked(
 }
 
 // ---------------------------------------------------------------------------
+// Salle de cours : accès aux leçons et validation
+// ---------------------------------------------------------------------------
+
+export type LessonTrack = 'audit' | 'certified';
+
+export type LessonLockReason =
+  /** Une leçon précédente du module n'est pas terminée. */
+  | 'previous_incomplete'
+  /** Contenu réservé à la voie certifiante. */
+  | 'audit_locked'
+  /** Les auto-évaluations ne sont pas incluses dans la voie d'audit. */
+  | 'quiz_in_audit';
+
+/**
+ * Leçons ouvertes à une voie d'inscription. La voie d'audit libre n'ouvre ni le contenu
+ * réservé à la voie certifiante, ni les auto-évaluations ; les brouillons ne sont jamais ouverts.
+ */
+export function isLessonOpenToTrack(
+  lesson: { kind: string; auditAccessible: boolean; status?: string },
+  track: LessonTrack,
+): boolean {
+  if ((lesson.status ?? 'published') !== 'published') return false;
+  if (track === 'certified') return true;
+  return lesson.auditAccessible && lesson.kind !== 'quiz';
+}
+
+/**
+ * Motif de verrouillage d'une leçon pour un étudiant (null si elle est accessible).
+ * Dans un module à déverrouillage séquentiel, seules comptent les leçons ouvertes à sa voie :
+ * une leçon réservée ne bloque jamais la suite.
+ */
+export function lessonLockReason(input: {
+  lesson: { id: number; kind: string; auditAccessible: boolean; status: string };
+  track: LessonTrack;
+  moduleSequentialUnlock: boolean;
+  openLessonIdsOfModule: readonly number[];
+  completedLessonIds: ReadonlySet<number>;
+}): LessonLockReason | null {
+  const { lesson, track } = input;
+  if (!isLessonOpenToTrack(lesson, track)) {
+    return track === 'audit' && lesson.status === 'published' && lesson.kind === 'quiz'
+      ? 'quiz_in_audit'
+      : 'audit_locked';
+  }
+  const unlocked = isLessonUnlocked(
+    input.openLessonIdsOfModule,
+    lesson.id,
+    input.completedLessonIds,
+    input.moduleSequentialUnlock,
+  );
+  return unlocked ? null : 'previous_incomplete';
+}
+
+/** Comment une leçon se valide : temps de suivi, soumission de l'auto-évaluation, ou présence validée. */
+export type LessonCompletionRule = 'watch' | 'quiz' | 'presence';
+
+export function lessonCompletionRule(kind: string): LessonCompletionRule {
+  if (kind === 'quiz') return 'quiz';
+  if (kind === 'webinar') return 'presence';
+  return 'watch';
+}
+
+/**
+ * Temps de suivi exigé pour valider une leçon : part de sa durée fixée par le réglage
+ * (80 % par défaut). Ce temps est constaté par le serveur, jamais déclaré par le navigateur.
+ */
+export function requiredWatchSeconds(durationMinutes: number, watchRatioPercent: number): number {
+  const ratio = Math.min(100, Math.max(0, Number.isFinite(watchRatioPercent) ? watchRatioPercent : 0));
+  return Math.max(1, Math.ceil((durationMinutes * 60 * ratio) / 100));
+}
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface QuizFeedback {
+  id: string;
+  /** Option choisie ; -1 si aucune réponse. */
+  selected: number;
+  correctIndex: number;
+  isCorrect: boolean;
+  explanation: string;
+}
+
+/**
+ * Correction d'une auto-évaluation (purement formative : elle ne confère aucune validation
+ * académique). Une question sans réponse ou une option inexistante compte comme fausse.
+ */
+export function gradeQuiz(
+  questions: readonly QuizQuestion[],
+  answers: Readonly<Record<string, number>>,
+): { scorePercent: number; correctCount: number; totalQuestions: number; feedback: QuizFeedback[] } {
+  let correctCount = 0;
+  const feedback = questions.map((question) => {
+    const selected = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+    const isCorrect = selected === question.correctIndex && selected !== undefined;
+    if (isCorrect) correctCount += 1;
+    return {
+      id: question.id,
+      selected: selected ?? -1,
+      correctIndex: question.correctIndex,
+      isCorrect,
+      explanation: question.explanation,
+    };
+  });
+  return {
+    scorePercent: computeProgressPercent(correctCount, questions.length),
+    correctCount,
+    totalQuestions: questions.length,
+    feedback,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Présentation
 // ---------------------------------------------------------------------------
 

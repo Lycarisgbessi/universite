@@ -15,6 +15,11 @@ export const PublicIdParams = z.object({
   publicId: z.string().regex(PUBLIC_ID_PATTERN, 'Référence de commande invalide.'),
 });
 
+/** Identifiant d'URL nommé « programId » : entier positif, converti depuis le segment du chemin. */
+export const ProgramIdParams = z.object({
+  programId: z.coerce.number().int().positive(),
+});
+
 export const required = (max: number) => z.string().trim().min(1, 'Ce champ est obligatoire.').max(max);
 
 export const optional = (max: number) => z.string().trim().max(max);
