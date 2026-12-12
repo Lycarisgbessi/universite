@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Format, lint, typage, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Vérifier le formatage
+        run: npm run format:check
+
+      - name: Linter
+        run: npm run lint
+
+      - name: Vérifier les types
+        run: npm run typecheck
+
+      # Les tests démarrent un vrai PostgreSQL embarqué (binaire npm propre à la plateforme).
+      - name: Tests
+        run: npm test
+
+      - name: Construire l'interface
+        run: npm run build
+
+  dependencies:
+    name: Dépendances sans vulnéribilité connue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Contrôler les dépendances
+        run: npm audit --audit-level=high

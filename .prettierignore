@@ -1,0 +1,14 @@
+node_modules
+src
+dist
+coverage
+playwright-report
+test-results
+.aistudio
+public/assets
+bun.lock
+package-lock.json
+docs/cahier-des-charges.pdf
+.env
+.env.*
+.aistudio
