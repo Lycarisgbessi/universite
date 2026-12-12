@@ -1,0 +1,6 @@
+{
+  "name": "Université Valmont",
+  "description": "Plateforme universitaire de formation hybride : cursus diplômants, formations ponctuelles, contrôle d'assiduité webcam, paiements locaux et certification vérifiée.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
