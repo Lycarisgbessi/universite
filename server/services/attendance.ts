@@ -499,7 +499,7 @@ export async function respondToChallenge(
     await scheduleNextChallenge(tx, session.id, nextChallengeDelay(settings));
     await repo.insertEvent(tx, session.id, passed ? 'challenge_passed' : 'challenge_failed', {
       challengeId,
-      livenessScore: answered.liveness_score === null ? null : Number(answered.liveness_score),
+      livenessScore: answered.liveness_score,
     });
     const updatedSession = await repo.lockSession(tx, session.id);
     if (!updatedSession) throw new Error('Séance de suivi introuvable après le contrôle.');

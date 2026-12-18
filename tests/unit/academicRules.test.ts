@@ -8,6 +8,7 @@ import {
   computeInstallmentAccessBlocked,
   computeProgressPercent,
   evaluateAcademicCompletion,
+  followUpConditions,
   formatCurrencyGnf,
   formatDocumentNumber,
   formatScoreOutOf20,
@@ -185,6 +186,45 @@ describe('certification (modèle hybride)', () => {
     expect(evaluateAcademicCompletion({ ...base, presentialExamScoreOutOf20: 10 }).mention).toBe('Passable');
     expect(evaluateAcademicCompletion({ ...base, presentialExamScoreOutOf20: 9.99 }).eligible).toBe(false);
     expect(evaluateAcademicCompletion({ ...base, moduleCompletionPercent: 99 }).eligible).toBe(false);
+  });
+
+  it('énonce chaque motif avec la valeur relevée et le seuil exigé, sans en oublier ni en doubler', () => {
+    const base = {
+      moduleCompletionPercent: 100,
+      webcamAttendancePercent: 90,
+      minAttendanceRequiredPercent: 75,
+      onlineQuizAveragePercent: 0,
+      presentialExamScoreOutOf20: 14 as number | null,
+      adminValidated: true,
+    };
+    // Tout est réuni : aucun motif.
+    expect(followUpConditions({ ...base, moduleCompletionPercent: 100 })).toEqual([]);
+    expect(evaluateAcademicCompletion({ ...base, presentialExamScoreOutOf20: 12 }).reasons).toEqual([]);
+    // Chaque condition manque tour à tour, et dit ce qu'il faudrait.
+    expect(evaluateAcademicCompletion({ ...base, moduleCompletionPercent: 60 }).reasons).toEqual([
+      'Progression des modules : 60 % sur 100 % requis.',
+    ]);
+    expect(evaluateAcademicCompletion({ ...base, webcamAttendancePercent: 50 }).reasons).toEqual([
+      'Assiduité vérifiée : 50 % sur 75 % requis.',
+    ]);
+    expect(evaluateAcademicCompletion({ ...base, presentialExamScoreOutOf20: 9.75 }).reasons).toEqual([
+      'Note à l’examen : 9,75/20 ; 10/20 requis pour valider.',
+    ]);
+    expect(evaluateAcademicCompletion({ ...base, adminValidated: false }).reasons).toEqual([
+      'Validation administrative finale en attente.',
+    ]);
+    expect(evaluateAcademicCompletion({ ...base, presentialExamScoreOutOf20: null }).reasons).toEqual([
+      'Évaluation présentielle non encore passée.',
+    ]);
+    // Un seuil atteint exactement n'est pas un motif.
+    expect(
+      followUpConditions({
+        moduleCompletionPercent: 100,
+        webcamAttendancePercent: 75,
+        minAttendanceRequiredPercent: 75,
+      }),
+    ).toEqual([]);
+    expect(evaluateAcademicCompletion({ ...base, presentialExamScoreOutOf20: 10 }).eligible).toBe(true);
   });
 });
 

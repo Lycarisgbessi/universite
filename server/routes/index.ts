@@ -6,6 +6,7 @@ import { mountAdmissionRoutes } from './admissions.ts';
 import { mountAttendanceRoutes } from './attendance.ts';
 import { mountAuthRoutes } from './auth.ts';
 import { mountEnrollmentRoutes } from './enrollments.ts';
+import { mountExamRoutes } from './exams.ts';
 import { mountFinanceRoutes } from './finance.ts';
 import { mountForumRoutes } from './forum.ts';
 import { mountLmsRoutes } from './lms.ts';
@@ -36,5 +37,6 @@ export function mountApiRoutes(api: Router, records: RouteRecord[], limiters: Ap
   mountLmsRoutes(api, records);
   mountForumRoutes(api, records);
   mountAttendanceRoutes(api, records);
+  mountExamRoutes(api, records);
   mountWebhookRoutes(api, records);
 }

@@ -17,6 +17,7 @@ export const SettingsSchema = z
 
     // Examens
     examSummonDays: z.array(z.number().int().min(0).max(60)).default([14, 7]),
+    examRegistrationClosesHours: z.number().int().min(1).max(336).default(48),
 
     // Assiduité
     heartbeatIntervalSec: z.number().int().min(5).max(60).default(15),
@@ -64,6 +65,12 @@ export const SETTING_GROUPS: Array<{ key: keyof Settings; label: string; group: 
   { key: 'auditDefaultDays', label: 'Durée de la voie d’audit', group: 'Voie d’audit', unit: 'jours' },
   { key: 'auditReminderDays', label: 'Relances avant expiration (jours)', group: 'Voie d’audit' },
   { key: 'examSummonDays', label: 'Convocations avant l’examen (jours)', group: 'Examens' },
+  {
+    key: 'examRegistrationClosesHours',
+    label: 'Clôture des inscriptions avant l’examen',
+    group: 'Examens',
+    unit: 'h',
+  },
   { key: 'heartbeatIntervalSec', label: 'Intervalle des signaux de présence', group: 'Assiduité', unit: 's' },
   { key: 'challengeIntervalMinSec', label: 'Contrôles aléatoires : intervalle minimal', group: 'Assiduité', unit: 's' },
   { key: 'challengeIntervalMaxSec', label: 'Contrôles aléatoires : intervalle maximal', group: 'Assiduité', unit: 's' },

@@ -13,6 +13,8 @@ export type EmailTemplateKey =
   | 'audit_conversion'
   | 'exam_summons'
   | 'exam_results'
+  | 'certificate_issued'
+  | 'certificate_revoked'
   | 'session_revoked'
   | 'transfer_instructions'
   | 'transfer_proof_rejected'
@@ -31,6 +33,8 @@ export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [
   'audit_conversion',
   'exam_summons',
   'exam_results',
+  'certificate_issued',
+  'certificate_revoked',
   'session_revoked',
   'transfer_instructions',
   'transfer_proof_rejected',

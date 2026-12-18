@@ -37,8 +37,8 @@ export interface AttendanceChallengeRow {
   deadline_at: Date;
   responded_at: Date | null;
   passed: boolean | null;
-  /** Décimal renvoyé par la base sous forme de texte. */
-  liveness_score: string | null;
+  /** Score de vie du contrôle, entre 0 et 1. */
+  liveness_score: number | null;
   capture_media_id: number | null;
 }
 

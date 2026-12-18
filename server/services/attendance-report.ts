@@ -98,7 +98,7 @@ function toChallengeRecord(row: AttendanceChallengeRow): ChallengeRecordDto {
     respondedAt: row.responded_at ? row.responded_at.toISOString() : null,
     passed: row.passed,
     unanswered: row.passed === false && row.responded_at === null,
-    livenessScore: row.liveness_score === null ? null : Number(row.liveness_score),
+    livenessScore: row.liveness_score,
     captureAvailable: row.capture_media_id !== null,
   };
 }

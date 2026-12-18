@@ -25,6 +25,10 @@ export const notFound = (message = 'Ressource introuvable.'): ApiError => new Ap
 
 export const conflict = (message: string): ApiError => new ApiError(409, message, 'CONFLICT');
 
+/** Conflit que l'interface peut reconnaître (place prise, inscription déjà faite…). */
+export const conflictReason = (message: string, reason: string): ApiError =>
+  new ApiError(409, message, 'CONFLICT', { reason });
+
 export const locked = (message: string): ApiError => new ApiError(423, message, 'LOCKED');
 
 /** Requête bien formée mais inapplicable en l'état (étape préalable manquante, règle non satisfaite). */

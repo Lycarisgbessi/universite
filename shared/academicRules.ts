@@ -1,4 +1,5 @@
 import type { ProgramType } from './catalog.ts';
+import { EXAM_PASS_SCORE } from './examRules.ts';
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from './payments.ts';
 
 export type { PaymentMethod, ProgramType };
@@ -204,45 +205,67 @@ export interface CertificationEvaluationResult {
   reasons: string[];
 }
 
+export interface FollowUpConditionsInput {
+  moduleCompletionPercent: number;
+  webcamAttendancePercent: number;
+  minAttendanceRequiredPercent: number;
+}
+
+/**
+ * Ce qui manque à un candidat en matière de suivi constaté : progression des modules et
+ * assiduité vérifiée. Chaque motif énonce la valeur relevée et le seuil exigé, pour que
+ * l'intéressé sache exactement quoi faire. Même libellé partout où la question se pose.
+ */
+export function followUpConditions(input: FollowUpConditionsInput): string[] {
+  const reasons: string[] = [];
+  if (input.moduleCompletionPercent < 100) {
+    reasons.push(`Progression des modules : ${input.moduleCompletionPercent} % sur 100 % requis.`);
+  }
+  if (input.webcamAttendancePercent < input.minAttendanceRequiredPercent) {
+    reasons.push(
+      `Assiduité vérifiée : ${input.webcamAttendancePercent} % sur ${input.minAttendanceRequiredPercent} % requis.`,
+    );
+  }
+  return reasons;
+}
+
 /**
  * Modèle pédagogique hybride, sous forme pure :
  * les quiz en ligne sont strictement formatifs et ne confèrent jamais de validation académique.
  * Seuls l'examen présentiel supervisé, l'assiduité vérifiée et la validation administrative certifient.
  */
 export function evaluateAcademicCompletion(input: CertificationEvaluationInput): CertificationEvaluationResult {
-  const reasons: string[] = [];
-
-  if (input.moduleCompletionPercent < 100) {
-    reasons.push('Progression des modules inférieure à 100 %.');
-  }
-  if (input.webcamAttendancePercent < input.minAttendanceRequiredPercent) {
-    reasons.push(
-      `Assiduité webcam (${input.webcamAttendancePercent}%) inférieure au seuil requis (${input.minAttendanceRequiredPercent}%).`,
-    );
-  }
+  const reasons = followUpConditions(input);
   if (input.presentialExamScoreOutOf20 === null) {
     reasons.push('Évaluation présentielle non encore passée.');
-  } else if (input.presentialExamScoreOutOf20 < 10) {
-    reasons.push(`Note présentielle (${input.presentialExamScoreOutOf20}/20) inférieure à 10/20.`);
+  } else if (input.presentialExamScoreOutOf20 < EXAM_PASS_SCORE) {
+    reasons.push(
+      `Note à l’examen : ${formatScoreOutOf20(input.presentialExamScoreOutOf20)} ; ${formatScoreOutOf20(EXAM_PASS_SCORE)} requis pour valider.`,
+    );
   }
   if (!input.adminValidated) {
     reasons.push('Validation administrative finale en attente.');
   }
 
   // Remarque : input.onlineQuizAveragePercent n'est volontairement jamais pris en compte.
-  let mention: string | null = null;
-  if (reasons.length === 0 && input.presentialExamScoreOutOf20 !== null) {
-    if (input.presentialExamScoreOutOf20 >= 16) mention = 'Très Bien';
-    else if (input.presentialExamScoreOutOf20 >= 14) mention = 'Bien';
-    else if (input.presentialExamScoreOutOf20 >= 12) mention = 'Assez Bien';
-    else mention = 'Passable';
-  }
+  const mention =
+    reasons.length === 0 && input.presentialExamScoreOutOf20 !== null
+      ? mentionForScore(input.presentialExamScoreOutOf20)
+      : null;
 
   return {
     eligible: reasons.length === 0,
     mention,
     reasons,
   };
+}
+
+/** Mention à l'examen présentiel, pour une note reçue (10/20 ou plus). */
+export function mentionForScore(scoreOutOf20: number): string {
+  if (scoreOutOf20 >= 16) return 'Très Bien';
+  if (scoreOutOf20 >= 14) return 'Bien';
+  if (scoreOutOf20 >= 12) return 'Assez Bien';
+  return 'Passable';
 }
 
 // ---------------------------------------------------------------------------

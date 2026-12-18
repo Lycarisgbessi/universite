@@ -8,33 +8,54 @@ import type { Settings } from '../../shared/settings.ts';
  * pied de page avec la référence et le moyen de vérification.
  */
 
-const GREEN = '#114B36';
-const TEXT = '#131B16';
-const MUTED = '#5B6760';
-const BORDER = '#D9DED8';
-const WIDTH = 595.28;
-const MARGIN = 48;
-const CONTENT_WIDTH = WIDTH - MARGIN * 2;
+export const GREEN = '#114B36';
+export const TEXT = '#131B16';
+export const MUTED = '#5B6760';
+export const BORDER = '#D9DED8';
+export const WIDTH = 595.28;
+export const MARGIN = 48;
+export const CONTENT_WIDTH = WIDTH - MARGIN * 2;
 
-const LONG_DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
+const LONG_DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Africa/Conakry' });
+const LONG_TIME = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: 'Africa/Conakry' });
 
 export function formatLongDate(value: Date | string): string {
   return LONG_DATE.format(new Date(value));
 }
+
+/** « jeudi 21 janvier 2027 à 09:00 », dans le fuseau de l'établissement. */
+export function formatLongDateTime(value: Date | string): string {
+  return `${formatLongDate(value)} à ${formatClockTime(value)}`;
+}
+
+/** « 09:00 », dans le fuseau de l'établissement. */
+export function formatClockTime(value: Date | string): string {
+  return LONG_TIME.format(new Date(value));
+}
+
+/**
+ * Caractères que savent imprimer les polices standard des PDF (encodage WinAnsi) : Latin
+ * moderne, français compris. Tout autre signe est remplacé, sans quoi il sortirait mal
+ * encodé : un document officiel doit toujours rester lisible.
+ */
+const PRINTABLE =
+  /^[\u0020-\u007E\u00A0-\u00FF\u0152\u0153\u0160\u0161\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018\u2019\u201C\u201D\u2020\u2021\u2022\u2026\u2030\u2039\u203A\u20AC]$/u;
 
 /**
  * Les polices standard des PDF encodent les caractères d'Europe de l'Ouest, mais pas les
  * espaces insécables fines utilisées par le formatage français des nombres.
  */
 export function pdfText(value: string): string {
-  return value.replace(/[\u202f\u00a0\u2009]/g, ' ');
+  return Array.from(value.replace(/[\u202f\u00a0\u2009]/g, ' '))
+    .map((character) => (character === '\n' || PRINTABLE.test(character) ? character : '?'))
+    .join('');
 }
 
 const gnf = (amount: number): string => pdfText(formatCurrencyGnf(amount));
 
-type Doc = InstanceType<typeof PDFDocument>;
+export type Doc = InstanceType<typeof PDFDocument>;
 
-function build(buildContent: (doc: Doc) => void, title: string): Promise<Buffer> {
+export function build(buildContent: (doc: Doc) => void, title: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
@@ -50,7 +71,7 @@ function build(buildContent: (doc: Doc) => void, title: string): Promise<Buffer>
   });
 }
 
-function header(doc: Doc, settings: Settings, documentTitle: string, reference: string): void {
+export function header(doc: Doc, settings: Settings, documentTitle: string, reference: string): void {
   doc.rect(0, 0, WIDTH, 96).fill(GREEN);
   doc
     .fillColor('#FFFFFF')
@@ -91,7 +112,7 @@ function header(doc: Doc, settings: Settings, documentTitle: string, reference: 
 }
 
 /** Pied de page final, avec la référence et la date d'émission. */
-function signOff(doc: Doc, lines: string[]): void {
+export function signOff(doc: Doc, lines: string[]): void {
   const bottom = doc.page.height - MARGIN;
   let y = bottom - 14 * lines.length - 34;
   doc.rect(MARGIN, y - 14, CONTENT_WIDTH, 1).fill(BORDER);
@@ -103,7 +124,7 @@ function signOff(doc: Doc, lines: string[]): void {
 }
 
 /** Bloc « étiquette : valeur » sur deux colonnes. Renvoie la position verticale atteinte. */
-function infoBlock(
+export function infoBlock(
   doc: Doc,
   rows: Array<[label: string, value: string]>,
   y: number,
@@ -132,7 +153,7 @@ function infoBlock(
   return y;
 }
 
-function twoColumns(
+export function twoColumns(
   doc: Doc,
   left: Array<[string, string]>,
   right: Array<[string, string]>,
@@ -181,7 +202,7 @@ function totalRow(doc: Doc, label: string, amountGnf: number, y: number): number
   return y + 30;
 }
 
-function paragraph(doc: Doc, text: string, y: number, options: { size?: number; color?: string } = {}): number {
+export function paragraph(doc: Doc, text: string, y: number, options: { size?: number; color?: string } = {}): number {
   doc
     .font('Helvetica')
     .fontSize(options.size ?? 10)
