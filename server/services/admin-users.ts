@@ -573,6 +573,8 @@ export async function anonymizeAccount(
     await tx.exec('DELETE FROM certificates WHERE user_id = $1', [userId]);
     await tx.exec('DELETE FROM attendance_sessions WHERE user_id = $1', [userId]);
     await tx.exec('DELETE FROM quiz_attempts WHERE user_id = $1', [userId]);
+    // Les essais SCORM portent le suivi personnel du contenu : ils partent avec le compte.
+    await tx.exec('DELETE FROM scorm_attempts WHERE user_id = $1', [userId]);
     await tx.exec(
       'DELETE FROM lesson_completions WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = $1)',
       [userId],
