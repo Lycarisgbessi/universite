@@ -1,22 +1,23 @@
 import type { Request, Response, Router } from 'express';
-import type {
-  AttendanceSessionDto,
-  HeartbeatDto,
-  LessonCompletionDto,
-  LessonDto,
-  QuizResultDto,
-  QuizReviewDto,
-} from '../../shared/api/lms.ts';
+import type { LessonCompletionDto, LessonDto, QuizResultDto, QuizReviewDto } from '../../shared/api/lms.ts';
 import { consumeRateLimit } from '../auth/rate-limit.ts';
 import { findProgram } from '../db/repositories/programs.ts';
 import { notFound, tooManyRequests } from '../errors.ts';
 import { requestContext } from '../http/context.ts';
 import { registerRoutes, validated, type RouteRecord, type RouteSpec } from '../http/router.ts';
 import { IdParams } from '../http/validate.ts';
+import { UPLOAD_LIMITS } from '../lib/constants.ts';
 import { sendStoredFile } from '../lib/send-file.ts';
 import { slugify } from '../lib/slug.ts';
 import { readEncrypted } from '../media/store.ts';
+import { uploadMiddleware, uploadedFile } from '../media/upload.ts';
 import { ProgramIdParams } from '../schemas/common.ts';
+import {
+  ChallengeResponseSchema,
+  PresenceSignalsSchema,
+  type ChallengeResponseInput,
+  type PresenceSignalsInput,
+} from '../schemas/attendance.ts';
 import {
   AttendanceStartSchema,
   QuizSubmissionSchema,
@@ -25,7 +26,13 @@ import {
   type QuizSubmission,
   type SecurityAlertInput,
 } from '../schemas/lms.ts';
-import { endAttendanceSession, heartbeatAttendance, startAttendanceSession } from '../services/attendance.ts';
+import {
+  endAttendanceSession,
+  heartbeatAttendance,
+  respondToChallenge,
+  startAttendanceSession,
+  storeChallengeCapture,
+} from '../services/attendance.ts';
 import { completeLesson, reviewLatestQuizAttempt, submitQuizAttempt } from '../services/lesson-progress.ts';
 import { assertLessonUnlocked, buildRoom, resolveLessonContext, resolveRoomAccess } from '../services/room.ts';
 import { logSecurityEvent } from '../services/security-log.ts';
@@ -163,26 +170,41 @@ const quizReview: Handler = async (req, res) => {
   res.json(review);
 };
 
-/** Ouvre (ou reprend) le suivi de présence d'une leçon. */
+/** Ouvre (ou reprend) le suivi de présence d'une leçon ; un premier contrôle de présence est lancé. */
 const startTracking: Handler = async (req, res) => {
   const ctx = requestContext(req, res);
   const { lessonId } = validated<{ lessonId: number }>(req, 'body');
-  const session: AttendanceSessionDto = await startAttendanceSession(ctx.db, ctx.user, lessonId);
-  res.status(201).json({ session });
+  res.status(201).json(await startAttendanceSession(ctx.db, ctx.user, lessonId));
 };
 
+/** Signal de présence : le navigateur annonce son état, le serveur mesure le temps. */
 const heartbeat: Handler = async (req, res) => {
   const ctx = requestContext(req, res);
   const { id } = validated<{ id: number }>(req, 'params');
-  const beat: HeartbeatDto = await heartbeatAttendance(ctx.db, ctx.user, id);
-  res.json(beat);
+  const signals = validated<PresenceSignalsInput>(req, 'body');
+  res.json(await heartbeatAttendance(ctx.db, ctx.user, id, signals));
 };
 
 const endTracking: Handler = async (req, res) => {
   const ctx = requestContext(req, res);
   const { id } = validated<{ id: number }>(req, 'params');
-  const session: AttendanceSessionDto = await endAttendanceSession(ctx.db, ctx.user, id);
-  res.json({ session });
+  res.json({ session: await endAttendanceSession(ctx.db, ctx.user, id) });
+};
+
+/** Réponse du navigateur à un contrôle de présence. */
+const challengeResponse: Handler = async (req, res) => {
+  const ctx = requestContext(req, res);
+  const { id } = validated<{ id: number }>(req, 'params');
+  const answer = validated<ChallengeResponseInput>(req, 'body');
+  res.json(await respondToChallenge(ctx.db, ctx.user, id, answer));
+};
+
+/** Image de contrôle, acceptée seulement lorsque la politique de conservation en demande une. */
+const challengeCapture: Handler = async (req, res) => {
+  const ctx = requestContext(req, res);
+  const { id } = validated<{ id: number }>(req, 'params');
+  const file = uploadedFile(req);
+  res.status(201).json(await storeChallengeCapture(ctx.db, ctx.user, id, { buffer: file.buffer }));
 };
 
 /** Signalement du lecteur de cours (tentative de capture, téléchargement bloqué…) : tracé, jamais plus. */
@@ -274,20 +296,41 @@ export function lmsRouteSpecs(): RouteSpec[] {
     {
       method: 'post',
       path: '/api/lms/attendance/sessions/:id/heartbeat',
-      summary: 'Signaler sa présence (le temps crédité est mesuré par le serveur)',
-      tags: ['Salle de cours'],
+      summary: 'Signaler sa présence : le navigateur annonce son état, le serveur mesure le temps',
+      tags: ['Assiduité'],
       auth: 'session',
       params: IdParams,
+      body: PresenceSignalsSchema,
       handler: heartbeat,
     },
     {
       method: 'post',
       path: '/api/lms/attendance/sessions/:id/end',
       summary: 'Terminer le suivi de présence d’une leçon',
-      tags: ['Salle de cours'],
+      tags: ['Assiduité'],
       auth: 'session',
       params: IdParams,
       handler: endTracking,
+    },
+    {
+      method: 'post',
+      path: '/api/lms/attendance/challenges/:id/response',
+      summary: 'Répondre à un contrôle de présence',
+      tags: ['Assiduité'],
+      auth: 'session',
+      params: IdParams,
+      body: ChallengeResponseSchema,
+      handler: challengeResponse,
+    },
+    {
+      method: 'post',
+      path: '/api/lms/attendance/challenges/:id/capture',
+      summary: 'Transmettre l’image d’un contrôle de présence (JPEG, PNG, WebP ; 200 Ko maximum)',
+      tags: ['Assiduité'],
+      auth: 'session',
+      params: IdParams,
+      middleware: [uploadMiddleware(UPLOAD_LIMITS.attendanceCapture, 'file')],
+      handler: challengeCapture,
     },
     {
       method: 'post',

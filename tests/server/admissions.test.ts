@@ -227,6 +227,7 @@ describe('dossier d’admission', () => {
     const file = await office.get(`${DOCUMENT_URL}/${document.id}/file`);
     expect(file.status).toBe(200);
     expect(file.headers.get('content-type')).toBe('image/png');
+    expect(Number(file.headers.get('content-length'))).toBeGreaterThan(0);
     expect(file.headers.get('content-disposition')).toBe(
       `attachment; filename="piece-dossier-dernier-diplome-obtenu-${admission.id}.png"; filename*=UTF-8''piece-dossier-dernier-diplome-obtenu-${admission.id}.png`,
     );

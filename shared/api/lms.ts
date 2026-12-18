@@ -55,6 +55,8 @@ export interface RoomDto {
   /** Première leçon accessible, non verrouillée et non terminée. */
   nextLessonId: number | null;
   settings: { heartbeatIntervalSec: number; lessonWatchRatioPercent: number };
+  /** L'inscrit a-t-il accepté le contrôle d'assiduité par webcam ? (sans objet pour l'équipe : vrai) */
+  attendanceConsent: boolean;
   forum: { threadCount: number; postCount: number };
 }
 
@@ -131,22 +133,4 @@ export interface LessonCompletionDto {
   progressPercent: number;
   completedLessonIds: number[];
   nextLessonId: number | null;
-}
-
-export interface AttendanceSessionDto {
-  id: number;
-  lessonId: number;
-  status: 'in_progress' | 'valid' | 'flagged' | 'invalid';
-  startedAt: string;
-  endedAt: string | null;
-  watchedSeconds: number;
-  requiredSeconds: number;
-  /** Cadence à laquelle le navigateur doit signaler sa présence. */
-  heartbeatIntervalSec: number;
-}
-
-export interface HeartbeatDto {
-  sessionId: number;
-  watchedSeconds: number;
-  requiredSeconds: number;
 }

@@ -128,3 +128,19 @@ export async function publishedLessonsByProgram(db: Db, programIds: number[]): P
   }
   return grouped;
 }
+
+/** Nature et durée de leçons, pour connaître le temps de suivi qu'elles exigent. */
+export async function trackingLessonsById(
+  db: Db,
+  ids: number[],
+): Promise<Map<number, Pick<LessonRow, 'id' | 'kind' | 'duration_minutes'>>> {
+  const lessons = new Map<number, Pick<LessonRow, 'id' | 'kind' | 'duration_minutes'>>();
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return lessons;
+  const rows = await db.many<Pick<LessonRow, 'id' | 'kind' | 'duration_minutes'>>(
+    'SELECT id, kind, duration_minutes FROM lessons WHERE id = ANY($1::bigint[])',
+    [wanted],
+  );
+  for (const row of rows) lessons.set(row.id, row);
+  return lessons;
+}

@@ -1,16 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type {
   AttendanceSessionDto,
+  ChallengeDto,
   HeartbeatDto,
-  LessonDto,
-  QuizResultDto,
-  QuizReviewDto,
-  RoomDto,
-} from '../../shared/api/lms.ts';
+  PresenceSignalsDto,
+  StartAttendanceDto,
+} from '../../shared/api/attendance.ts';
+import type { LessonDto, QuizResultDto, QuizReviewDto, RoomDto } from '../../shared/api/lms.ts';
 import type { Db } from '../../server/db/client.ts';
 import { storeEncrypted } from '../../server/media/store.ts';
 import {
   createProgram,
+  consentToAttendance,
   createUser,
   enrollUser,
   samplePdf,
@@ -113,7 +114,9 @@ const lessonIds = (modules: SeededModule[]): Record<string, number> =>
 async function newStudent(programId: number): Promise<{ client: TestClient; userId: number }> {
   const user = await createUser(server.db);
   await enrollUser(server.db, user.id, programId);
-  return { client: await sessionFor(server, user.id), userId: user.id };
+  const client = await sessionFor(server, user.id);
+  await consentToAttendance(client);
+  return { client, userId: user.id };
 }
 
 const roomOf = async (client: TestClient, programId: number): Promise<RoomDto> =>
@@ -132,6 +135,11 @@ const locksOf = (room: RoomDto): Record<string, string | null> =>
 /** Temps de suivi crédité, tel que le serveur le renvoie après un signal. */
 const watchedOf = (response: TestResponse): number => bodyAs<HeartbeatDto>(response).watchedSeconds;
 
+/** État déclaré par un navigateur qui suit normalement : onglet visible, utilisateur actif, caméra allumée. */
+const PRESENT: PresenceSignalsDto = { visible: true, active: true, camera: true };
+const beatOf = (client: TestClient, sessionId: number): Promise<TestResponse> =>
+  client.post(beatPath(sessionId), PRESENT);
+
 /**
  * Le temps est mesuré par le serveur entre deux appels : sur une machine chargée, une fraction
  * de seconde à deux secondes peuvent s'écouler en plus du temps simulé.
@@ -144,7 +152,9 @@ const expectAbout = (actual: number, expected: number): void => {
 /** Fait reculer l'horloge du dernier signal de présence, comme si le temps avait passé. */
 async function elapse(db: Db, sessionId: number, seconds: number): Promise<void> {
   await db.exec(
-    `UPDATE attendance_sessions SET last_heartbeat_at = last_heartbeat_at - ($2::int * interval '1 second')
+    `UPDATE attendance_sessions
+     SET last_heartbeat_at = last_heartbeat_at - ($2::int * interval '1 second'),
+         last_credit_at = last_credit_at - ($2::int * interval '1 second')
      WHERE id = $1`,
     [sessionId, seconds],
   );
@@ -162,7 +172,7 @@ async function watchLesson(db: Db, client: TestClient, lessonId: number): Promis
   let watched = 0;
   for (let signal = 0; watched < session.requiredSeconds && signal < 100; signal += 1) {
     await elapse(db, session.id, 40);
-    const beat = await client.post(beatPath(session.id));
+    const beat = await beatOf(client, session.id);
     expect(beat.status).toBe(200);
     watched = watchedOf(beat);
   }
@@ -380,6 +390,7 @@ describe('déverrouillage des leçons', () => {
     const auditor = await createUser(server.db, { role: 'auditor' });
     await enrollUser(server.db, auditor.id, programId, { track: 'audit' });
     const auditClient = await sessionFor(server, auditor.id);
+    await consentToAttendance(auditClient);
     expect(locksOf(await roomOf(auditClient, programId))).toMatchObject({ 'Chapitre suivant': 'previous_incomplete' });
     await watchLesson(server.db, auditClient, id['Bienvenue']!);
     const auditRoom = await roomOf(auditClient, programId);
@@ -416,23 +427,23 @@ describe('validation des leçons', () => {
     expect(await server.db.many('SELECT id FROM attendance_sessions')).toHaveLength(1);
 
     // Un signal reçu sans délai ne crédite rien…
-    expectAbout(watchedOf(await client.post(beatPath(session.id))), 0);
+    expectAbout(watchedOf(await beatOf(client, session.id)), 0);
     expect(await client.post(completePath)).toMatchObject(insufficient(0, 96));
 
     // …vingt secondes de suivi créditeront vingt secondes…
     await elapse(server.db, session.id, 20);
-    const twenty = watchedOf(await client.post(beatPath(session.id)));
+    const twenty = watchedOf(await beatOf(client, session.id));
     expectAbout(twenty, 20);
     expect(await client.post(completePath)).toMatchObject(insufficient(twenty, 96));
 
     // …dix minutes de silence, trois intervalles tout au plus…
     await elapse(server.db, session.id, 600);
-    const capped = watchedOf(await client.post(beatPath(session.id)));
+    const capped = watchedOf(await beatOf(client, session.id));
     expect(capped - twenty).toBe(45);
 
     // …et le temps exigé atteint, la leçon se valide.
     await elapse(server.db, session.id, 40);
-    const enough = watchedOf(await client.post(beatPath(session.id)));
+    const enough = watchedOf(await beatOf(client, session.id));
     expectAbout(enough, capped + 40);
     const done = await client.post(completePath);
     expect(done.status).toBe(200);
@@ -466,52 +477,73 @@ describe('validation des leçons', () => {
     const { programId, modules } = await plantCurriculum(server.db);
     const lessonId = lessonAt(modules, 2, 0);
     const { client } = await newStudent(programId);
-    const start = async (): Promise<AttendanceSessionDto> => {
+    const start = async (): Promise<StartAttendanceDto> => {
       const opened = await client.post(START, { lessonId });
       expect(opened.status).toBe(201);
-      return opened.body.session as AttendanceSessionDto;
+      return bodyAs<StartAttendanceDto>(opened);
+    };
+    /** Répond au contrôle de présence lancé, comme le fait le navigateur d'un étudiant présent. */
+    const answer = async (challenge: ChallengeDto): Promise<void> => {
+      const passed = await client.post(`/api/lms/attendance/challenges/${challenge.id}/response`, {
+        nonce: challenge.nonce,
+        passed: true,
+      });
+      expect(passed.status).toBe(200);
     };
 
-    // Reprise après une longue absence : l'absence n'est pas du suivi.
+    // Reprise après une longue absence : l'absence n'est pas du suivi, et la présence y est
+    // contrôlée à nouveau par un nouveau contrôle.
     const first = await start();
-    await elapse(server.db, first.id, 600);
-    expect((await start()).id).toBe(first.id);
-    expectAbout(watchedOf(await client.post(beatPath(first.id))), 0);
+    await answer(first.challenge!);
+    await elapse(server.db, first.session.id, 600);
+    const resumed = await start();
+    expect(resumed.session.id).toBe(first.session.id);
+    expect(resumed.challenge?.id).not.toBe(first.challenge!.id);
+    await answer(resumed.challenge!);
+    expectAbout(watchedOf(await beatOf(client, first.session.id)), 0);
 
     // Trois signaux envoyés en même temps ne comptent qu'une fois le temps écoulé.
-    await elapse(server.db, first.id, 40);
+    await elapse(server.db, first.session.id, 40);
     const beats = await Promise.all([
-      client.post(beatPath(first.id)),
-      client.post(beatPath(first.id)),
-      client.post(beatPath(first.id)),
+      beatOf(client, first.session.id),
+      beatOf(client, first.session.id),
+      beatOf(client, first.session.id),
     ]);
     expect(beats.map((beat) => beat.status)).toEqual([200, 200, 200]);
     const watched = watchedOf(beats[2]!);
     expectAbout(watched, 40);
 
     // Une séance terminée ne reçoit plus ni signal ni nouvelle clôture.
-    const ended = await client.post(endPath(first.id));
+    const ended = await client.post(endPath(first.session.id));
     expect(ended.status).toBe(200);
-    const closed = ended.body.session as AttendanceSessionDto;
-    expect(closed).toMatchObject({ id: first.id, status: 'valid', endedAt: expect.any(String) });
+    const closed = bodyAs<{ session: AttendanceSessionDto }>(ended).session;
+    expect(closed).toMatchObject({
+      id: first.session.id,
+      status: 'valid',
+      flagged: false,
+      initialCheckPassed: true,
+      challengesTotal: 2,
+      challengesFailed: 0,
+      endedAt: expect.any(String),
+    });
     expectAbout(closed.watchedSeconds, 40);
-    expect((await client.post(beatPath(first.id))).status).toBe(409);
-    expect((await client.post(endPath(first.id))).status).toBe(409);
+    expect((await beatOf(client, first.session.id)).status).toBe(409);
+    expect((await client.post(endPath(first.session.id))).status).toBe(409);
 
     // Une séance trop courte n'est pas une présence : son temps ne compte pas.
     const brief = await start();
-    expect(brief.id).not.toBe(first.id);
-    expect(await client.post(endPath(brief.id))).toMatchObject({
+    expect(brief.session.id).not.toBe(first.session.id);
+    expect(await client.post(endPath(brief.session.id))).toMatchObject({
       status: 200,
-      body: { session: { id: brief.id, status: 'invalid' } },
+      body: { session: { id: brief.session.id, status: 'invalid' } },
     });
     const lesson = bodyAs<LessonDto>(await client.get(`/api/lms/lessons/${lessonId}`));
     expect(lesson.watchedSeconds).toBe(closed.watchedSeconds);
 
     // La séance d'un autre compte n'existe pas.
     const other = await newStudent(programId);
-    expect((await other.client.post(beatPath(brief.id))).status).toBe(404);
-    expect((await other.client.post(endPath(brief.id))).status).toBe(404);
+    expect((await beatOf(other.client, brief.session.id)).status).toBe(404);
+    expect((await other.client.post(endPath(brief.session.id))).status).toBe(404);
   });
 
   it('ne crédite jamais à un compte plus de temps que le temps réel, même sur plusieurs leçons à la fois', async () => {
@@ -524,18 +556,18 @@ describe('validation des leçons', () => {
     // Quarante secondes s'écoulent ; les deux séances signalent : quarante secondes créditées en tout.
     await elapse(server.db, first.id, 40);
     await elapse(server.db, second.id, 40);
-    expectAbout(watchedOf(await client.post(beatPath(first.id))), 40);
-    expectAbout(watchedOf(await client.post(beatPath(second.id))), 0);
+    expectAbout(watchedOf(await beatOf(client, first.id)), 40);
+    expectAbout(watchedOf(await beatOf(client, second.id)), 0);
 
     // Quarante secondes de plus, signalées par les deux : autant en plus, jamais le double.
     await elapse(server.db, first.id, 40);
     await elapse(server.db, second.id, 40);
-    expectAbout(watchedOf(await client.post(beatPath(second.id))), 40);
-    expectAbout(watchedOf(await client.post(beatPath(first.id))), 40);
+    expectAbout(watchedOf(await beatOf(client, second.id)), 40);
+    expectAbout(watchedOf(await beatOf(client, first.id)), 40);
 
     // Une séance qui se réveille après un long silence ne rattrape pas le temps crédité ailleurs.
     await elapse(server.db, first.id, 600);
-    expectAbout(watchedOf(await client.post(beatPath(first.id))), 40);
+    expectAbout(watchedOf(await beatOf(client, first.id)), 40);
     const total = await server.db.one<{ watched: number }>(
       'SELECT SUM(watched_seconds)::int AS watched FROM attendance_sessions',
     );
@@ -551,7 +583,7 @@ describe('validation des leçons', () => {
     // L'accès se suspend après l'ouverture de la séance : le temps n'avance plus.
     await server.db.exec("UPDATE enrollments SET status = 'blocked_payment' WHERE user_id = $1", [userId]);
     await elapse(server.db, session.id, 40);
-    expect(await client.post(beatPath(session.id))).toMatchObject(
+    expect(await beatOf(client, session.id)).toMatchObject(
       refused(423, 'ACCESS_SUSPENDED', { reason: 'payment_blocked' }),
     );
     const stored = await server.db.one<{ watched_seconds: number }>('SELECT watched_seconds FROM attendance_sessions');
@@ -559,7 +591,7 @@ describe('validation des leçons', () => {
 
     // Situation régularisée : le suivi reprend, dans la limite de trois intervalles.
     await server.db.exec("UPDATE enrollments SET status = 'active' WHERE user_id = $1", [userId]);
-    const resumed = watchedOf(await client.post(beatPath(session.id)));
+    const resumed = watchedOf(await beatOf(client, session.id));
     expect(resumed).toBeGreaterThanOrEqual(40);
     expect(resumed).toBeLessThanOrEqual(45 + TOLERANCE_SECONDS);
   });
@@ -686,7 +718,7 @@ describe('validation des leçons', () => {
     const session = (await client.post(START, { lessonId: id['Classe virtuelle'] })).body
       .session as AttendanceSessionDto;
     await elapse(server.db, session.id, 1800);
-    expect((await client.post(beatPath(session.id))).status).toBe(200);
+    expect((await beatOf(client, session.id)).status).toBe(200);
     expect(await client.post(`${webinar}/complete`)).toMatchObject(presence);
     expect(
       await server.db.many('SELECT lesson_id FROM lesson_completions WHERE lesson_id = $1', [id['Classe virtuelle']]),
@@ -728,6 +760,7 @@ describe('documents et signalements', () => {
     expect(file.status).toBe(200);
     expect(file.text).toBe(samplePdf().toString('utf8'));
     expect(file.headers.get('Content-Type')).toBe('application/pdf');
+    expect(file.headers.get('Content-Length')).toBe(String(samplePdf().byteLength));
     expect(file.headers.get('Content-Disposition')).toContain('inline; filename="support-de-cours.pdf"');
     expect(file.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(file.headers.get('Cache-Control')).toBe('private, no-store');

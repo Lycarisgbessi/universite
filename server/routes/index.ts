@@ -3,6 +3,7 @@ import type { ApiLimiters } from '../http/security.ts';
 import type { RouteRecord } from '../http/router.ts';
 import { mountAccountRoutes } from './account.ts';
 import { mountAdmissionRoutes } from './admissions.ts';
+import { mountAttendanceRoutes } from './attendance.ts';
 import { mountAuthRoutes } from './auth.ts';
 import { mountEnrollmentRoutes } from './enrollments.ts';
 import { mountFinanceRoutes } from './finance.ts';
@@ -19,6 +20,7 @@ import { mountWebhookRoutes } from './webhooks.ts';
 export function mountApiRoutes(api: Router, records: RouteRecord[], limiters: ApiLimiters): void {
   // Limitations de débit par famille de routes ; les sondes de santé restent hors compteur.
   api.use('/api', limiters.global);
+  api.use('/api/lms/attendance/sessions', limiters.presence);
   api.use('/api/auth', limiters.auth);
   api.use('/api/verify', limiters.publicVerify);
   api.use('/api/uploads', limiters.upload);
@@ -33,5 +35,6 @@ export function mountApiRoutes(api: Router, records: RouteRecord[], limiters: Ap
   mountFinanceRoutes(api, records);
   mountLmsRoutes(api, records);
   mountForumRoutes(api, records);
+  mountAttendanceRoutes(api, records);
   mountWebhookRoutes(api, records);
 }

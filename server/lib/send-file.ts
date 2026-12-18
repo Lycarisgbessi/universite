@@ -32,6 +32,10 @@ export function sendStoredFile(res: Response, file: StoredDownload, disposition:
   );
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, no-store');
+  // Taille annoncée : le navigateur peut suivre un téléchargement et vérifier qu'il est entier.
+  // (Le middleware de compression, qui sans cela transmet ces réponses par morceaux, retire
+  // lui-même cet en-tête s'il compresse.)
+  res.setHeader('Content-Length', String(Buffer.byteLength(file.buffer)));
   if (disposition === 'attachment') {
     // Un fichier versé par un utilisateur est toujours téléchargé : il ne s'exécute jamais sur le site.
     res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");

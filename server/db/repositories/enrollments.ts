@@ -124,9 +124,10 @@ export interface AttendanceTotals {
 }
 
 /**
- * Temps suivi par formation : temps de présence constatée, et temps validé par la reconnaissance
- * du visage. Les séances signalées pour anomalie comptent comme du temps suivi, jamais comme du
- * temps validé ; les séances invalidées sont écartées.
+ * Temps suivi par formation : temps de suivi constaté, et temps vérifié par un contrôle de
+ * présence réussi. Les séances en cours, valides ou signalées comptent pour les deux : une
+ * séance signalée pour anomalie garde le temps qui a été réellement vérifié, l'anomalie étant
+ * examinée à part. Les séances trop courtes (invalidées) sont écartées.
  */
 export async function attendanceTotals(db: Db, userIds: number[]): Promise<Map<string, AttendanceTotals>> {
   const map = new Map<string, AttendanceTotals>();
@@ -134,9 +135,11 @@ export async function attendanceTotals(db: Db, userIds: number[]): Promise<Map<s
   if (wanted.length === 0) return map;
   const rows = await db.many<AttendanceTotals>(
     `SELECT user_id, program_id,
-       COALESCE(SUM(watched_seconds) FILTER (WHERE status IN ('valid', 'flagged')), 0)::int AS watched_seconds,
-       COALESCE(SUM(verified_seconds) FILTER (WHERE status = 'valid'), 0)::int AS verified_seconds
-     FROM attendance_sessions WHERE user_id = ANY($1::bigint[]) GROUP BY user_id, program_id`,
+       COALESCE(SUM(watched_seconds), 0)::int AS watched_seconds,
+       COALESCE(SUM(verified_seconds), 0)::int AS verified_seconds
+     FROM attendance_sessions
+     WHERE user_id = ANY($1::bigint[]) AND status IN ('in_progress', 'valid', 'flagged')
+     GROUP BY user_id, program_id`,
     [wanted],
   );
   for (const row of rows) map.set(`${row.user_id}:${row.program_id}`, row);

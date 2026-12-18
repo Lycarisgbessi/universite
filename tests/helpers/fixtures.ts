@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { hashPassword } from '../../server/auth/password.ts';
 import { createSession } from '../../server/auth/session.ts';
 import { searchTextOf } from '../../server/db/repositories/programs.ts';
@@ -234,7 +235,32 @@ export async function enrollUser(
   return row!.id!;
 }
 
-/** Petit fichier PNG valide (1 × 1 pixel), pour les essais de versement. */
+/** Fait accepter à un compte le contrôle d'assiduité par webcam, requis avant tout suivi de présence. */
+export async function consentToAttendance(client: TestClient): Promise<void> {
+  const recorded = await client.post('/api/me/attendance-consent', { accepted: true });
+  if (recorded.status !== 201) throw new Error('Accord au contrôle d’assiduité non enregistré.');
+}
+
+/**
+ * Fait reculer l'horloge du dernier signal de présence, comme si le temps avait passé.
+ * Le serveur crédite le temps à partir de cette horloge, jamais d'après le navigateur.
+ */
+export async function elapseSinceLastSignal(db: Db, sessionId: number, seconds: number): Promise<void> {
+  await db.exec(
+    `UPDATE attendance_sessions
+     SET last_heartbeat_at = last_heartbeat_at - ($2::int * interval '1 second'),
+         last_credit_at = last_credit_at - ($2::int * interval '1 second')
+     WHERE id = $1`,
+    [sessionId, seconds],
+  );
+}
+
+/** Image photographique de test (uniforme), pour les versements que le serveur re-encode. */
+export async function sampleJpeg(width: number, height: number): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background: { r: 96, g: 128, b: 160 } } })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+}
 export function samplePng(): Buffer {
   return Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',

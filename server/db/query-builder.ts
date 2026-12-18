@@ -77,6 +77,17 @@ export async function updateRow<T extends pg.QueryResultRow>(
   return db.one<T>(statement, params);
 }
 
+/**
+ * Motif de recherche pour LIKE : encadré de jokers, sans casse, et dont les jokers SQL présents
+ * dans le texte recherché sont neutralisés (« 100 % » ne doit pas tout faire apparaître).
+ */
+export function likePattern(search: string): string {
+  return `%${search
+    .trim()
+    .toLowerCase()
+    .replace(/[\\%_]/g, '\\$&')}%`;
+}
+
 /** Ajoute une condition paramétrée à une liste, en renvoyant le numéro de paramètre à utiliser. */
 export class SqlFilter {
   readonly conditions: string[] = [];

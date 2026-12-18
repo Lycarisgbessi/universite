@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
@@ -38,16 +38,30 @@ export const securityHeaders: RequestHandler = helmet({
 });
 
 /**
+ * Signal de présence du lecteur de cours. Il revient à cadence fixe chez chaque spectateur,
+ * nombreux derrière une même adresse (Wi-Fi d'un campus) : il a son propre compteur.
+ */
+const PRESENCE_HEARTBEAT = /\/api\/lms\/attendance\/sessions\/\d+\/heartbeat\/?(\?.*)?$/;
+
+/** Chemin de la requête, préfixe de montage compris (les limiteurs sont posés sous un préfixe). */
+const fullPathOf = (req: Request): string => `${req.baseUrl}${req.url}`;
+
+export function isPresenceHeartbeat(req: Request): boolean {
+  return PRESENCE_HEARTBEAT.test(fullPathOf(req));
+}
+
+/**
  * Journal de requêtes avec identifiant de corrélation. Les requêtes réussies passent en
  * niveau debug ; les refus (4xx) en info ; les 5xx sont journalisés une seule fois, par le
- * gestionnaire d'erreurs, avec leur pile d'exécution.
+ * gestionnaire d'erreurs, avec leur pile d'exécution. Les signaux de présence, qui reviennent
+ * à cadence fixe, n'y laissent qu'un refus.
  */
 export const requestLogger: RequestHandler = pinoHttp({
   logger,
   autoLogging: {
     ignore: (req) => {
-      const url = req.url ?? '';
-      return url.startsWith('/api/health') || /\.[a-z0-9]+$/i.test(url.split('?')[0] ?? '');
+      const url = (req.url ?? '').split('?')[0] ?? '';
+      return url.startsWith('/api/health') || PRESENCE_HEARTBEAT.test(url) || /\.[a-z0-9]+$/i.test(url);
     },
   },
   customLogLevel: (_req, res, err) => {
@@ -65,7 +79,13 @@ export const requestLogger: RequestHandler = pinoHttp({
   },
 });
 
-type LimiterOptions = { windowMs: number; limit: number; message: string; skipSuccessful?: boolean };
+type LimiterOptions = {
+  windowMs: number;
+  limit: number;
+  message: string;
+  skipSuccessful?: boolean;
+  skip?: (req: Request) => boolean;
+};
 
 function limiter(options: LimiterOptions): RequestHandler {
   return rateLimit({
@@ -75,14 +95,20 @@ function limiter(options: LimiterOptions): RequestHandler {
     legacyHeaders: false,
     // La confiance accordée aux en-têtes de proxy est réglée explicitement par TRUST_PROXY.
     validate: { xForwardedForHeader: false, trustProxy: false },
-    skip: options.skipSuccessful ? (_req, res) => res.statusCode < 400 : undefined,
+    skip: options.skipSuccessful ? (_req, res) => res.statusCode < 400 : options.skip,
     handler: (req, res) => {
-      const retryAfter = res.getHeader('RateLimit-Reset');
+      // Le temps d'attente vient de l'état du limiteur : la norme d'en-têtes retenue (draft 8)
+      // n'en publie pas, et l'en-tête standard Retry-After n'est posé que par le gestionnaire.
+      const state = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit;
+      const secondsLeft = state?.resetTime
+        ? Math.max(1, Math.ceil((state.resetTime.getTime() - Date.now()) / 1000))
+        : 0;
+      if (secondsLeft > 0) res.setHeader('Retry-After', String(secondsLeft));
       res.status(429).json({
         error: {
           message: options.message,
           code: 'TOO_MANY_REQUESTS',
-          ...(retryAfter ? { retryAfterSeconds: retryAfter } : {}),
+          ...(secondsLeft > 0 ? { retryAfterSeconds: secondsLeft } : {}),
           requestId: res.locals.requestId,
         },
       });
@@ -91,8 +117,10 @@ function limiter(options: LimiterOptions): RequestHandler {
 }
 
 export interface ApiLimiters {
-  /** Limite générale de toutes les requêtes API, par adresse IP. */
+  /** Limite générale de toutes les requêtes API, par adresse IP ; les signaux de présence en sont exclus. */
   global: RequestHandler;
+  /** Séances de suivi et signaux de présence : cadence fixe par spectateur, nombreux derrière une même adresse. */
+  presence: RequestHandler;
   /** Routes d'authentification : seuil plus bas, et seuls les échecs sont comptés. */
   auth: RequestHandler;
   /** Vérifications publiques (certificats, reçus). */
@@ -113,6 +141,13 @@ export function createApiLimiters(): ApiLimiters {
       windowMs: 60_000,
       limit: 900,
       message: 'Trop de requêtes. Patientez un instant avant de réessayer.',
+      skip: isPresenceHeartbeat,
+    }),
+    presence: limiter({
+      windowMs: 60_000,
+      // Quatre signaux par minute et par spectateur : de quoi pour plus de deux mille derrière une même adresse.
+      limit: 10_000,
+      message: 'Trop de signaux de présence. Patientez un instant avant de réessayer.',
     }),
     auth: limiter({
       windowMs: 5 * 60_000,

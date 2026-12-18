@@ -20,6 +20,7 @@ import { getSettings } from '../db/settings.ts';
 import { ApiError, notFound } from '../errors.ts';
 import type { ProgramRow } from '../lib/serializers.ts';
 import { toTeacherDto } from '../lib/serializers.ts';
+import { hasAttendanceConsent } from './attendance-consent.ts';
 import { resolveEnrollmentAccess, toEnrollmentDtos } from './enrollments.ts';
 import type { EnrollmentAccess } from './enrollments.ts';
 
@@ -348,6 +349,8 @@ export async function buildRoom(db: Db, user: RoomViewer, program: ProgramRow, a
       heartbeatIntervalSec: settings.heartbeatIntervalSec,
       lessonWatchRatioPercent: settings.lessonWatchRatioPercent,
     },
+    // L'interface ne demande l'accord au contrôle d'assiduité qu'à qui ne l'a pas encore donné.
+    attendanceConsent: enrollment ? await hasAttendanceConsent(db, user.id) : true,
     forum: { threadCount: stats.threadCount, postCount: stats.postCount },
   };
 }
