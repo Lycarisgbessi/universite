@@ -468,8 +468,11 @@ const resetPassword: Handler = async (req, res) => {
 
   const passwordHash = await hashPassword(input.newPassword);
   await db.tx(async (tx) => {
+    // Un code reçu à cette adresse et accepté prouve qu'elle appartient bien à son titulaire :
+    // c'est ce qui active un compte ouvert par l'administration sur simple invitation.
     await tx.exec(
-      'UPDATE users SET password_hash = $2, failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = $1',
+      `UPDATE users SET password_hash = $2, email_verified = TRUE, failed_attempts = 0, locked_until = NULL,
+         updated_at = now() WHERE id = $1`,
       [account.id, passwordHash],
     );
     // Un mot de passe récupéré ferme toutes les sessions ouvertes, y compris celle de la demande.

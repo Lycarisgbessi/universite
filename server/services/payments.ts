@@ -6,7 +6,7 @@ import type { Settings } from '../../shared/settings.ts';
 import { config } from '../config.ts';
 import type { Db } from '../db/client.ts';
 import { getSettings } from '../db/settings.ts';
-import { insertRow, SqlFilter } from '../db/query-builder.ts';
+import { insertRow, likePattern, SqlFilter } from '../db/query-builder.ts';
 import { findAdmissionById } from '../db/repositories/admissions.ts';
 import type { AdmissionRow } from '../db/repositories/admissions.ts';
 import { findEnrollment } from '../db/repositories/enrollments.ts';
@@ -164,7 +164,8 @@ export function searchOrders(db: Db, filter: OrderSearchFilter): Promise<OrderSe
   if (filter.purpose) where.where(`o.purpose = ${where.bind(filter.purpose)}`);
   if (filter.search) {
     const term = filter.search.trim().toLowerCase();
-    const like = where.bind(`%${term}%`);
+    // Les jokers saisis (% _) cherchent le caractère littéral, jamais tout le catalogue.
+    const like = where.bind(likePattern(term));
     const exact = where.bind(filter.search.trim());
     where.where(
       `(lower(u.first_name || ' ' || u.last_name) LIKE ${like} OR lower(u.email) LIKE ${like}

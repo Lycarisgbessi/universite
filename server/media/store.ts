@@ -118,6 +118,25 @@ export async function deleteMedia(db: Db, mediaId: number): Promise<boolean> {
   return (result.rowCount ?? 0) > 0;
 }
 
+/**
+ * Retire des fichiers au sein d'une transaction : les descriptions partent avec elle, et les
+ * chemins sont rendus pour que les fichiers quittent le disque une fois la transaction
+ * engagée. Si elle est annulée, rien n'a été perdu.
+ */
+export async function forgetMedia(tx: Db, ids: number[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx.many<{ storage_path: string }>(
+    'DELETE FROM media_assets WHERE id = ANY($1::bigint[]) RETURNING storage_path',
+    [ids],
+  );
+  return rows.map((row) => row.storage_path);
+}
+
+/** Efface du disque des fichiers dont la description a déjà été retirée de la base. */
+export async function removeStoredFiles(paths: string[]): Promise<void> {
+  await Promise.all(paths.map((stored) => fs.promises.rm(dataPath(stored), { force: true })));
+}
+
 export const PUBLIC_IMAGE_WIDTH = 1600;
 
 /**

@@ -1,6 +1,6 @@
 import type { EnrollmentStatus, EnrollmentTrack } from '../../../shared/catalog.ts';
 import type { Db } from '../client.ts';
-import { SqlFilter } from '../query-builder.ts';
+import { likePattern, SqlFilter } from '../query-builder.ts';
 
 export interface EnrollmentRow {
   id: number;
@@ -71,7 +71,8 @@ export function searchEnrollments(db: Db, filter: EnrollmentSearchFilter): Promi
   if (filter.programId) where.where(`e.program_id = ${where.bind(filter.programId)}`);
   if (filter.status) where.where(`e.status = ${where.bind(filter.status)}`);
   if (filter.search) {
-    const like = where.bind(`%${filter.search.trim().toLowerCase()}%`);
+    // Les jokers saisis (% _) cherchent le caractère littéral, jamais toutes les inscriptions.
+    const like = where.bind(likePattern(filter.search));
     where.where(`(lower(u.first_name || ' ' || u.last_name) LIKE ${like} OR lower(u.email) LIKE ${like})`);
   }
   return db.many<EnrollmentSearchRow>(

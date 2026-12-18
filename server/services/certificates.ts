@@ -118,6 +118,15 @@ export async function issueCertificate(tx: Db, facts: CertificateFacts): Promise
   });
   const view = await certificates.findCertificateView(tx, row.id);
   if (!view) throw new Error('Certificat délivré mais introuvable.');
+  // Un diplôme ou un certificat délivré fait de son porteur un diplômé ; une attestation
+  // ne juge aucune réussite et ne change rien à son statut.
+  if (facts.docType !== 'attestation_assiduite') {
+    await tx.exec(
+      `UPDATE users SET academic_status = 'diplome', updated_at = now()
+       WHERE id = $1 AND academic_status <> 'diplome'`,
+      [facts.userId],
+    );
+  }
   await logAudit(tx, {
     actorId: facts.actorId,
     action: 'certificate_issued',
@@ -284,6 +293,27 @@ export async function revokeCertificate(
          revoked_by = $3 WHERE id = $1`,
       [certificateId, reason, actor.id],
     );
+    // Sans autre diplôme ou certificat en vigueur, le porteur n'est plus diplômé : il reprend
+    // le statut que lui confère son inscription.
+    const stillGraduated = await tx.one(
+      `SELECT 1 FROM certificates
+       WHERE user_id = $1 AND status = 'valid' AND doc_type <> 'attestation_assiduite'`,
+      [row.user_id],
+    );
+    if (!stillGraduated) {
+      await tx.exec(
+        `UPDATE users SET academic_status = CASE
+             WHEN EXISTS (SELECT 1 FROM enrollments WHERE user_id = $1 AND track = 'certified' AND status <> 'archived')
+               THEN 'etudiant_admis'
+             WHEN EXISTS (SELECT 1 FROM enrollments WHERE user_id = $1 AND track = 'audit' AND status <> 'archived')
+               THEN 'auditeur'
+             ELSE 'prospect'
+           END,
+           updated_at = now()
+         WHERE id = $1 AND academic_status = 'diplome'`,
+        [row.user_id],
+      );
+    }
     await logAudit(tx, {
       actorId: actor.id,
       action: 'certificate_revoked',

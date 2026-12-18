@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { formatCurrencyGnf } from '../../shared/academicRules.ts';
 import type { Settings } from '../../shared/settings.ts';
+import { brand } from './brand.ts';
 
 /**
  * Documents PDF officiels (reçus, factures, convocations, certificats).
@@ -60,7 +61,7 @@ export function build(buildContent: (doc: Doc) => void, title: string): Promise<
     const doc = new PDFDocument({
       size: 'A4',
       margin: MARGIN,
-      info: { Title: pdfText(title), Creator: 'Université Valmont', Producer: 'Université Valmont' },
+      info: { Title: pdfText(title), Creator: pdfText(brand().name), Producer: pdfText(brand().name) },
     });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));

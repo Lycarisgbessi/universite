@@ -2,7 +2,7 @@ import type { Db } from '../client.ts';
 import type { LessonOutlineDto, ModuleOutlineDto } from '../../../shared/api/programs.ts';
 import type { CatalogQuery } from '../../schemas/programs.ts';
 import type { CohortRow, ProgramRow, ProgramTeacherRow } from '../../lib/serializers.ts';
-import { SqlFilter, insertRow, updateRow } from '../query-builder.ts';
+import { likePattern, SqlFilter, insertRow, updateRow } from '../query-builder.ts';
 import { slugify } from '../../lib/slug.ts';
 
 const PROGRAM_JSON_COLUMNS = ['objectives_json', 'semesters_json', 'internships_json', 'practicals_json'];
@@ -105,7 +105,8 @@ export async function listPrograms(db: Db, filter: ProgramListFilter): Promise<{
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 5)) {
-      sql.where(`p.search_text LIKE '%' || ${sql.bind(word)} || '%'`);
+      // Les jokers saisis (% _) cherchent le caractère littéral : « 100 % » ne fait pas tout apparaître.
+      sql.where(`p.search_text LIKE ${sql.bind(likePattern(word))}`);
     }
   }
 

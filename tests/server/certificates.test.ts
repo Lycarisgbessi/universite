@@ -82,6 +82,9 @@ const refused = (status: number, code: string, details?: Record<string, unknown>
 const verify = async (code: string): Promise<CertificateVerificationDto> =>
   bodyAs<CertificateVerificationDto>(await server.client.get(`/api/verify/${code}`));
 
+const academicStatusOf = async (client: TestClient): Promise<string> =>
+  bodyAs<{ user: { academicStatus: string } }>(await client.get('/api/auth/me')).user.academicStatus;
+
 /** Canonisation telle que la plateforme la publie (clés triées, blancs retirés), réécrite pour ne pas dépendre de son code. */
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -134,6 +137,9 @@ describe('délivrance', () => {
   it('délivre, à la validation, un diplôme signé et numéroté, que son porteur télécharge librement', async () => {
     const { lead, teacher, programId, Mariama, registration, certificate, examDate } = await issuedDiploma();
     const Ibrahima = await candidate(programId);
+    // Un diplôme délivré fait de son porteur un diplômé.
+    expect(await academicStatusOf(Mariama.client)).toBe('diplome');
+    expect(await academicStatusOf(Ibrahima.client)).toBe('prospect');
 
     expect(registration).toMatchObject({
       status: 'validated',
@@ -408,6 +414,8 @@ describe('retrait', () => {
     expect(
       await server.db.one('SELECT revocation_reason, revoked_by, revoked_at IS NOT NULL AS dated FROM certificates'),
     ).toEqual({ revocation_reason: reason, revoked_by: admin.id, dated: true });
+    // Sans diplôme en vigueur, le porteur redevient l'étudiant admis que son inscription fait de lui.
+    expect(await academicStatusOf(Mariama.client)).toBe('etudiant_admis');
 
     // Le porteur apprend le retrait et son motif ; la trace de sécurité est au niveau d'alerte.
     const mail = (await mailsOf(server.db)).find((sent) => sent.template_key === 'certificate_revoked');
@@ -452,6 +460,8 @@ describe('retrait', () => {
       status: 'valid',
       mention: 'Très Bien',
     });
+    // Le nouveau diplôme le rétablit dans son statut de diplômé.
+    expect(await academicStatusOf(Mariama.client)).toBe('diplome');
     expect(await verify(again.certificate.verificationCode)).toMatchObject({ valid: true, status: 'valid' });
     expect(bodyAs<MyCertificatesDto>(await Mariama.client.get('/api/me/certificates')).certificates).toHaveLength(2);
   });
@@ -595,6 +605,8 @@ describe('attestation d’assiduité', () => {
       valid: true,
       certificate: { docType: 'attestation_assiduite', finalScore: null, hoursFollowed: 2, attendanceRate: 75 },
     });
+    // Une attestation ne juge aucune réussite : l'auditeur reste auditeur.
+    expect(await academicStatusOf(Mariama.client)).toBe('auditeur');
 
     // L'administration peut la délivrer pour un auditeur, aux mêmes conditions.
     const Ibrahima = await expiredAuditor(programId, lessonId, 9000, 3600);

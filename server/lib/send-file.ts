@@ -1,7 +1,14 @@
 import type { Response } from 'express';
 
-/** Types de contenu admis pour un fichier issu d'un versement ; tout autre est servi en octets. */
-const SAFE_CONTENT_TYPES: ReadonlySet<string> = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+/** Types de contenu admis pour un fichier servi au navigateur ; tout autre est servi en octets. */
+const SAFE_CONTENT_TYPES: ReadonlySet<string> = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'text/csv',
+  'text/csv; charset=utf-8',
+]);
 
 export interface StoredDownload {
   buffer: Buffer;

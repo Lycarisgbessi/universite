@@ -68,7 +68,13 @@ export async function issueOtp(
   db: Db,
   user: OtpUser,
   purpose: OtpPurpose,
-  options: { isDemo: boolean; appUrl: string; pendingProfile?: PendingProfile },
+  options: {
+    isDemo: boolean;
+    appUrl: string;
+    pendingProfile?: PendingProfile;
+    /** Compte ouvert par l'administration : le code sert à en choisir le mot de passe. */
+    invitation?: { roleName: string };
+  },
 ): Promise<OtpIssueResult> {
   // Le compte est verrouillé le temps de la demande : deux requêtes simultanées ne peuvent
   // pas dépasser ensemble la limite de trois codes par tranche de quinze minutes.
@@ -117,6 +123,7 @@ export async function issueOtp(
       code,
       purpose,
       appUrl: options.appUrl,
+      invitation: options.invitation,
     });
     // Le message entre dans la file dans la même transaction : pas de code émis sans e-mail.
     await enqueueEmail(tx, {

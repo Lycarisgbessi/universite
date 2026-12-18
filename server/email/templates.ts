@@ -1,4 +1,5 @@
 import { config } from '../config.ts';
+import { brand, brandSignature } from '../lib/brand.ts';
 import { escapeHtml } from '../lib/html.ts';
 
 export type EmailTemplateKey =
@@ -16,6 +17,9 @@ export type EmailTemplateKey =
   | 'certificate_issued'
   | 'certificate_revoked'
   | 'session_revoked'
+  | 'account_role_changed'
+  | 'account_deactivated'
+  | 'account_reactivated'
   | 'transfer_instructions'
   | 'transfer_proof_rejected'
   | 'notification'
@@ -36,6 +40,9 @@ export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [
   'certificate_issued',
   'certificate_revoked',
   'session_revoked',
+  'account_role_changed',
+  'account_deactivated',
+  'account_reactivated',
   'transfer_instructions',
   'transfer_proof_rejected',
   'notification',
@@ -96,6 +103,11 @@ function safeButtonUrl(url: string): string | null {
  */
 export function renderEmail(content: EmailContent): RenderedEmail {
   const e = escapeHtml;
+  const org = brand();
+  // L'avertissement figure aussi dans la version texte : un logiciel qui n'affiche pas le
+  // HTML, ou un lecteur d'écran, doit le lire autant qu'un autre.
+  const footer =
+    content.footer ?? `${brandSignature(org)}. Si vous n’êtes pas à l’origine de ce message, contactez la scolarité.`;
   const bulletsSource = content.bullets ?? [];
   const paragraphs = (content.paragraphs ?? []).map((p) => `<p style="margin:0 0 12px">${e(p)}</p>`).join('');
   const bullets = bulletsSource.map((b) => `<li style="margin:0 0 6px">${e(b)}</li>`).join('');
@@ -125,10 +137,11 @@ export function renderEmail(content: EmailContent): RenderedEmail {
     ...detailsSource.map((row) => `${row.label} : ${row.value}`),
     ...(hasButton ? [`${content.buttonLabel} : ${buttonUrl}`] : []),
     ...(content.note ? [content.note] : []),
+    footer,
   ];
 
   const htmlBody = `<div style="font-family:Georgia,'Times New Roman',serif;max-width:560px;margin:0 auto;padding:32px;color:${TEXT};border:1px solid ${BORDER}">
-  <p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:0.06em;color:${GREEN};margin:0 0 16px">UNIVERSITÉ VALMONT · GUINÉE</p>
+  <p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:0.06em;color:${GREEN};margin:0 0 16px">${e(org.name.toUpperCase())}</p>
   <h2 style="font-size:22px;margin:0 0 16px;color:${GREEN}">${e(content.title)}</h2>
   <p style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;margin:0 0 12px">Bonjour ${e(content.greetingName)},</p>
   <p style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;margin:0 0 12px">${e(content.intro)}</p>
@@ -136,7 +149,7 @@ export function renderEmail(content: EmailContent): RenderedEmail {
   ${details.length > 0 ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;margin:8px 0 16px;border-top:1px solid ${BORDER}">${details}</table>` : ''}
   ${button}
   ${content.note ? `<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:${MUTED};margin:16px 0 0">${e(content.note)}</p>` : ''}
-  <p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:${MUTED};margin:24px 0 0;border-top:1px solid ${BORDER};padding-top:16px">${e(content.footer ?? 'Université Valmont — Campus numérique Guinée. Si vous n’êtes pas à l’origine de ce message, contactez la scolarité.')}</p>
+  <p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:${MUTED};margin:24px 0 0;border-top:1px solid ${BORDER};padding-top:16px">${e(footer)}</p>
 </div>`;
 
   return { subject: content.title, htmlBody, textBody: textParts.join('\n') };
@@ -144,7 +157,7 @@ export function renderEmail(content: EmailContent): RenderedEmail {
 
 const OTP_TITLES: Record<'register' | 'login_2fa' | 'password_reset', { title: string; intro: string }> = {
   register: {
-    title: 'Activation de votre compte Université Valmont',
+    title: 'Activation de votre compte',
     intro: 'Voici votre code à usage unique pour valider votre adresse e-mail et activer votre compte.',
   },
   login_2fa: {
@@ -157,22 +170,38 @@ const OTP_TITLES: Record<'register' | 'login_2fa' | 'password_reset', { title: s
   },
 };
 
-/** E-mail contenant un code : le code n'apparaît jamais dans l'objet du message. */
+/**
+ * E-mail contenant un code : le code n'apparaît jamais dans l'objet du message.
+ * Une invitation fait suivre ce code à la création d'un compte par l'administration :
+ * celui qui le reçoit est le seul à pouvoir choisir le mot de passe du compte.
+ * Le nom de l'établissement y est cité sans article ni élision : il se prête à toutes les dénominations.
+ */
 export function buildOtpEmail(params: {
   recipientName: string;
   code: string;
   purpose: 'register' | 'login_2fa' | 'password_reset';
   appUrl: string;
+  invitation?: { roleName: string };
 }): RenderedEmail {
+  const org = brand();
+  const invitation = params.invitation;
   const copy = OTP_TITLES[params.purpose];
+  const warning = "Ne le communiquez jamais, à personne : aucun membre de l'équipe ne vous le demandera.";
   return renderEmail({
-    title: copy.title,
+    title: invitation ? `Votre compte ${invitation.roleName} est créé : choisissez votre mot de passe` : copy.title,
     greetingName: params.recipientName,
-    intro: copy.intro,
+    intro: invitation
+      ? `L'administration vient d'ouvrir votre compte ${invitation.roleName}. Ce code à usage unique vous permet d'en choisir le mot de passe.`
+      : copy.intro,
     code: params.code,
-    note: `Ce code est valable 10 minutes et ne sert qu'une seule fois. Ne le communiquez jamais, à personne. L'équipe de l'Université Valmont ne vous le demandera jamais.`,
-    footer:
-      'Université Valmont — Campus numérique Guinée. Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer ce message ; votre compte reste protégé.',
-    details: [{ label: 'Plateforme', value: params.appUrl }],
+    note: invitation
+      ? `Saisissez ce code sur la page « Mot de passe oublié » de la plateforme pour définir votre mot de passe. Il est valable 10 minutes et ne sert qu'une seule fois. ${warning}`
+      : `Ce code est valable 10 minutes et ne sert qu'une seule fois. ${warning}`,
+    footer: `${brandSignature(org)}. Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer ce message ; votre compte reste protégé.`,
+    details: [
+      { label: 'Établissement', value: org.name },
+      { label: 'Plateforme', value: params.appUrl },
+      ...(invitation ? [{ label: 'Rôle du compte', value: invitation.roleName }] : []),
+    ],
   });
 }

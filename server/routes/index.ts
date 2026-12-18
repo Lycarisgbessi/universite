@@ -2,6 +2,10 @@ import type { Router } from 'express';
 import type { ApiLimiters } from '../http/security.ts';
 import type { RouteRecord } from '../http/router.ts';
 import { mountAccountRoutes } from './account.ts';
+import { mountAdminDashboardRoutes } from './admin-dashboard.ts';
+import { mountAdminLogRoutes } from './admin-logs.ts';
+import { mountAdminSettingsRoutes } from './admin-settings.ts';
+import { mountAdminUserRoutes } from './admin-users.ts';
 import { mountAdmissionRoutes } from './admissions.ts';
 import { mountAttendanceRoutes } from './attendance.ts';
 import { mountAuthRoutes } from './auth.ts';
@@ -38,5 +42,9 @@ export function mountApiRoutes(api: Router, records: RouteRecord[], limiters: Ap
   mountForumRoutes(api, records);
   mountAttendanceRoutes(api, records);
   mountExamRoutes(api, records);
+  mountAdminUserRoutes(api, records);
+  mountAdminSettingsRoutes(api, records);
+  mountAdminLogRoutes(api, records);
+  mountAdminDashboardRoutes(api, records);
   mountWebhookRoutes(api, records);
 }

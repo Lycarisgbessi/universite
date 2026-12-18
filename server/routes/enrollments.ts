@@ -1,4 +1,5 @@
 import type { Request, Response, Router } from 'express';
+import { requirePermission } from '../auth/middleware.ts';
 import type { EnrollmentDto } from '../../shared/api/enrollments.ts';
 import { findProgram } from '../db/repositories/programs.ts';
 import * as enrollmentRepo from '../db/repositories/enrollments.ts';
@@ -104,8 +105,9 @@ export function enrollmentRouteSpecs(): RouteSpec[] {
       path: '/api/admin/enrollments',
       summary: 'Inscriptions (administration et service financier)',
       tags: ['Administration'],
-      auth: 'permission',
-      permission: 'enrollments:block',
+      auth: 'session',
+      // Lire : direction pédagogique ; suspendre : service financier. La liste sert aux deux.
+      guard: requirePermission('enrollments:block', 'students:read_all'),
       query: AdminEnrollmentQuerySchema,
       handler: listForAdmin,
     },
