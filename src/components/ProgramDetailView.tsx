@@ -389,8 +389,8 @@ export function ProgramDetailView() {
           )}
         </div>
 
-        {/* Sticky Sidebar Enrollment & Fees */}
-        <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-6 space-y-6 lg:sticky lg:top-24">
+        {/* Sidebar Enrollment & Fees */}
+        <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-6 space-y-6">
           {program.imageUrl && (
             <div className="aspect-[4/3] rounded-md overflow-hidden border border-slate-200">
               <img
