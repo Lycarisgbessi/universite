@@ -10,6 +10,8 @@ import { AuthView } from './components/AuthView';
 import { ProgramDetailView } from './components/ProgramDetailView';
 import { PersonalSpaceView } from './components/PersonalSpaceView';
 import { CourseRoomLms } from './components/CourseRoomLms';
+import { TeacherPortalView } from './components/TeacherPortalView';
+import { AdminBackOfficeView } from './components/AdminBackOfficeView';
 import { useNavigate } from 'react-router';
 
 /** Route paramétrée : extrait l'identifiant de la formation pour la salle de cours. */
@@ -115,8 +117,8 @@ function Shell() {
           />
           <Route path="/espace-personnel" element={<PersonalSpaceView />} />
           <Route path="/salle/:programId" element={<CourseRoomRoute />} />
-          <Route path="/enseignant" element={<PlaceholderPage title="Portail enseignant" />} />
-          <Route path="/administration" element={<PlaceholderPage title="Back-office" />} />
+          <Route path="/enseignant" element={<TeacherPortalView />} />
+          <Route path="/administration" element={<AdminBackOfficeView />} />
           <Route path="*" element={<PlaceholderPage title="Page introuvable" />} />
         </Routes>
       </main>

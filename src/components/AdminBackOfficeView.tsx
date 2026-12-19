@@ -1,689 +1,488 @@
-import { useEffect, useState } from 'react';
-import { Award, Download, Mail, ShieldCheck } from 'lucide-react';
-import { apiRequest } from '../lib/api';
-import { formatCurrencyXof, formatPaymentMethodLabel, type PaymentMethod } from '../lib/academicRules';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Download, FileText, Landmark, RefreshCw, Shield, Users } from 'lucide-react';
+import { apiRequest, apiDownload } from '../lib/api';
+import { useSession } from '../lib/session';
+import { formatCurrencyGnf } from '../../shared/academicRules.ts';
+import type { DashboardDto } from '../../shared/api/admin.ts';
+import type { AdminUserPageDto, AdminUserDetailDto, AdminSettingsDto } from '../../shared/api/admin.ts';
+import type { AuditLogPageDto, SecurityLogPageDto, EmailJobPageDto } from '../../shared/api/admin.ts';
 
-interface AdminDashboardData {
-  kpis: {
-    totalRevenueXof: number;
-    totalEnrollments: number;
-    avgProgressPercent: number;
-    avgWebcamAttendancePercent: number;
-    pendingAdmissionsCount: number;
-  };
-  revenueByMethod: Array<{ method: PaymentMethod; total: number; count: number }>;
-  programBreakdown: Array<{
-    id: number;
-    code: string;
-    title: string;
-    type: string;
-    isPublished: boolean;
-    auditEligible: boolean;
-    priceXof: number;
-    enrolledCount: number;
-    avgProgress: number;
-    avgAttendance: number;
-  }>;
-  admissions: Array<{
-    id: number;
-    studentName: string;
-    email: string;
-    phone: string;
-    programTitle: string;
-    programCode: string;
-    status: 'pending' | 'validated' | 'rejected';
-    documents: Array<{ type: string; filename: string }>;
-    motivationNote: string;
-    reviewerComment: string | null;
-    createdAt: string;
-  }>;
-  installments: Array<{
-    id: number;
-    enrollmentId: number;
-    studentName: string;
-    email: string;
-    programTitle: string;
-    label: string;
-    amountXof: number;
-    dueDate: string;
-    status: string;
-    reminderSentCount: number;
-    enrollmentStatus: string;
-  }>;
-  examRegistrations: Array<{
-    id: number;
-    studentName: string;
-    examTitle: string;
-    programTitle: string;
-    sessionDate: string;
-    attendanceSigned: boolean;
-    scoreOutOf20: number | null;
-    validatedByAdmin: boolean;
-    canIssueCertificate: boolean;
-    suggestedMention: string | null;
-  }>;
-  certificates: Array<{
-    id: number;
-    certificateNumber: string;
-    holderName: string;
-    programTitle: string;
-    docType: string;
-    issuedAt: string;
-    mention: string | null;
-  }>;
-  securityLogs: Array<{
-    id: number;
-    email: string | null;
-    event_type: string;
-    severity: string;
-    ip_address: string;
-    details: string;
-    created_at: string;
-  }>;
-  emailLogs: Array<{
-    id: number;
-    recipient_email: string;
-    template_key: string;
-    subject: string;
-    status: string;
-    created_at: string;
-  }>;
-}
+/**
+ * Back-office : tableau de bord en temps réel, comptes, réglages, journaux, exports.
+ * Chaque onglet se charge depuis l'API de son domaine ; les écritures journalisent.
+ */
 
-export function AdminBackOfficeView({ onCatalogMutated }: { onCatalogMutated: () => Promise<void> }) {
-  const [data, setData] = useState<AdminDashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'overview' | 'admissions' | 'catalog' | 'finance' | 'exams' | 'logs'>('overview');
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({});
+type Tab = 'dashboard' | 'comptes' | 'admissions' | 'reglages' | 'journaux';
 
-  // New program form
-  const [newCode, setNewCode] = useState('');
-  const [newTitle, setNewTitle] = useState('');
-  const [newType, setNewType] = useState<'cursus' | 'ponctuelle'>('ponctuelle');
-  const [newDomain, setNewDomain] = useState('Gestion & Management');
-  const [newPrice, setNewPrice] = useState(1500000);
-  const [newHours, setNewHours] = useState(40);
-  const [newAudit, setNewAudit] = useState(true);
+export function AdminBackOfficeView() {
+  const navigate = useNavigate();
+  const session = useSession();
+  const [tab, setTab] = useState<Tab>('dashboard');
+  const [dashboard, setDashboard] = useState<DashboardDto | null>(null);
+  const [users, setUsers] = useState<AdminUserPageDto | null>(null);
+  const [userQuery, setUserQuery] = useState('');
+  const [userDetail, setUserDetail] = useState<AdminUserDetailDto | null>(null);
+  const [settings, setSettings] = useState<AdminSettingsDto | null>(null);
+  const [graceInput, setGraceInput] = useState('');
+  const [audit, setAudit] = useState<AuditLogPageDto | null>(null);
+  const [security, setSecurity] = useState<SecurityLogPageDto | null>(null);
+  const [emails, setEmails] = useState<EmailJobPageDto | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const loadDashboard = async () => {
-    setLoading(true);
-    try {
-      const res = await apiRequest<AdminDashboardData>('/api/admin/dashboard');
-      setData(res);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadDashboard();
+  const loadDashboard = useCallback(async (): Promise<void> => {
+    setDashboard(await apiRequest<DashboardDto>('/api/admin/dashboard').catch(() => null));
   }, []);
 
-  const handleAdmissionDecision = async (id: number, decision: 'validated' | 'rejected') => {
-    const comment = decisionNotes[id] || (decision === 'validated' ? 'Dossier complet et conforme.' : '');
-    try {
-      await apiRequest(`/api/admin/admissions/${id}/decision`, {
-        method: 'POST',
-        body: JSON.stringify({ decision, comment }),
-      });
-      setFeedback(
-        decision === 'validated'
-          ? 'Admission validée et notification envoyée via Resend.'
-          : 'Dossier refusé avec motif transmis via Resend.'
-      );
-      await loadDashboard();
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Erreur lors du traitement.');
-    }
-  };
+  const loadUsers = useCallback(async (search = ''): Promise<void> => {
+    setUsers(
+      await apiRequest<AdminUserPageDto>(`/api/admin/users?limit=20${search ? `&search=${encodeURIComponent(search)}` : ''}`).catch(
+        () => null,
+      ),
+    );
+  }, []);
 
-  const handleTogglePublish = async (programId: number) => {
-    await apiRequest(`/api/admin/programs/${programId}/toggle`, { method: 'PATCH' });
-    await loadDashboard();
-    await onCatalogMutated();
-  };
+  const loadLogs = useCallback(async (): Promise<void> => {
+    const [auditRes, securityRes, emailsRes] = await Promise.all([
+      apiRequest<AuditLogPageDto>('/api/admin/audit-logs?limit=30').catch(() => null),
+      apiRequest<SecurityLogPageDto>('/api/admin/security-logs?limit=30').catch(() => null),
+      apiRequest<EmailJobPageDto>('/api/admin/email-jobs?limit=30').catch(() => null),
+    ]);
+    setAudit(auditRes);
+    setSecurity(securityRes);
+    setEmails(emailsRes);
+  }, []);
 
-  const handleCreateProgram = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await apiRequest('/api/admin/programs', {
-      method: 'POST',
-      body: JSON.stringify({
-        code: newCode,
-        title: newTitle,
-        type: newType,
-        domain: newDomain,
-        priceXof: newPrice,
-        totalHours: newHours,
-        auditEligible: newAudit,
-      }),
-    });
-    setNewCode('');
-    setNewTitle('');
-    setFeedback('Nouvelle formation publiée dans le catalogue.');
-    await loadDashboard();
-    await onCatalogMutated();
-  };
+  const loadSettings = useCallback(async (): Promise<void> => {
+    const res = await apiRequest<AdminSettingsDto>('/api/admin/settings').catch(() => null);
+    setSettings(res);
+    if (res) setGraceInput(String(res.settings.installmentGraceDays));
+  }, []);
 
-  const handleSendReminder = async (installmentId: number) => {
-    await apiRequest(`/api/admin/installments/${installmentId}/remind`, { method: 'POST' });
-    setFeedback('Relance d’échéancier envoyée par e-mail via Resend.');
-    await loadDashboard();
-  };
+  useEffect(() => {
+    if (!session.user) return;
+    void (async () => {
+      if (tab === 'dashboard') await loadDashboard();
+      if (tab === 'comptes') await loadUsers();
+      if (tab === 'reglages') await loadSettings();
+      if (tab === 'journaux') await loadLogs();
+    })();
+  }, [tab, session.user, loadDashboard, loadUsers, loadSettings, loadLogs]);
 
-  const handleToggleBlock = async (enrollmentId: number) => {
-    await apiRequest(`/api/admin/enrollments/${enrollmentId}/block-toggle`, { method: 'POST' });
-    setFeedback('Statut d’accès mis à jour.');
-    await loadDashboard();
-  };
-
-  const handleIssueCertificate = async (registrationId: number) => {
-    try {
-      const res = await apiRequest<{ certificateNumber: string }>('/api/admin/certificates/issue', {
-        method: 'POST',
-        body: JSON.stringify({ registrationId }),
-      });
-      setFeedback(`Certificat signé émis : ${res.certificateNumber}`);
-      await loadDashboard();
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Impossible d’émettre le certificat.');
-    }
-  };
-
-  const handleDownloadCsv = async () => {
-    const res = await fetch('/api/admin/exports/finance.csv', { credentials: 'same-origin' });
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'valmont-export-financier.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  if (loading || !data) {
+  if (session.loading) {
     return (
-      <div className="max-w-[1280px] mx-auto px-6 py-12">
-        <div className="h-72 bg-white border border-slate-200 rounded-lg animate-pulse" />
+      <div className="max-w-[1280px] mx-auto px-6 py-12" aria-busy="true">
+        <div className="h-96 bg-white border border-slate-200 rounded-lg animate-pulse" />
       </div>
     );
   }
 
+  if (!session.user) {
+    navigate('/connexion');
+    return null;
+  }
+
+  const canSettings = session.hasPermission('settings:manage');
+  const canUsers = session.hasPermission('users:read');
+  const canLogs = session.hasPermission('audit:read');
+
+  const tabs: Array<[Tab, string]> = [
+    ['dashboard', 'Tableau de bord'],
+    ...(canUsers ? ([['comptes', 'Comptes']] as Array<[Tab, string]>) : []),
+    ['admissions', 'Dossiers & examens'],
+    ...(canSettings ? ([['reglages', 'Réglages']] as Array<[Tab, string]>) : []),
+    ...(canLogs ? ([['journaux', 'Journaux']] as Array<[Tab, string]>) : []),
+  ];
+
   return (
-    <div className="max-w-[1320px] mx-auto px-6 py-10 space-y-8">
-      <div className="border-b border-slate-200 pb-6 space-y-5">
+    <div className="max-w-[1280px] mx-auto px-6 py-10 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <p className="text-xs font-medium text-[#114B36]">
-            Back-office administratif & direction
-          </p>
-          <h1 className="font-academic text-3xl sm:text-4xl font-semibold text-slate-900 mt-1">
-            Pilotage académique, financier et sécurité
-          </h1>
+          <p className="text-xs text-slate-500">Back-office administratif</p>
+          <h1 className="font-academic text-3xl font-semibold text-slate-900">Administration</h1>
         </div>
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 max-w-full overflow-x-auto">
-          {(
-            [
-              ['overview', 'Tableau de bord'],
-              ['admissions', `Admissions (${data.kpis.pendingAdmissionsCount})`],
-              ['catalog', 'Catalogue'],
-              ['finance', 'Finances & Échéanciers'],
-              ['exams', 'Examens & Certificats'],
-              ['logs', 'Sécurité & Resend'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer whitespace-nowrap shrink-0 ${
-                tab === id ? 'bg-white text-[#114B36] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void apiDownload('/api/admin/exports/payments.csv', 'encaissements.csv')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-800 text-xs font-semibold rounded-md hover:border-[#114B36] cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> Encaissements CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => void apiDownload('/api/admin/dashboard.pdf', 'tableau-de-bord.pdf')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-800 text-xs font-semibold rounded-md hover:border-[#114B36] cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" /> Synthèse PDF
+          </button>
         </div>
       </div>
 
-      {feedback && (
-        <div role="status" className="p-3.5 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900">
-          {feedback}
+      <div className="flex flex-wrap gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 w-fit text-xs">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`px-3.5 py-2 rounded-md font-semibold cursor-pointer ${
+              tab === id ? 'bg-white text-[#114B36] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {notice && (
+        <div role="status" className="p-3.5 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-800">
+          {notice}
         </div>
       )}
 
-      {/* Overview KPIs */}
-      {tab === 'overview' && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <p className="text-xs text-slate-500">Revenus encaissés</p>
-              <p className="font-mono-tabular text-2xl font-semibold text-slate-900 mt-1">
-                {formatCurrencyXof(data.kpis.totalRevenueXof)}
+      {tab === 'dashboard' && dashboard && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-2 text-sm">
+            <h2 className="font-academic text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <Landmark className="w-4 h-4 text-[#114B36]" /> Revenus
+            </h2>
+            <p>
+              Encaissé au total : <strong className="font-mono-tabular">{formatCurrencyGnf(dashboard.revenue.totalGnf)}</strong>{' '}
+              ({dashboard.revenue.paymentsCount} encaissements)
+            </p>
+            <p>
+              Ce mois : <strong className="font-mono-tabular">{formatCurrencyGnf(dashboard.revenue.monthGnf)}</strong>
+            </p>
+            <p>
+              Commandes en attente : {dashboard.revenue.pendingOrders} · Justificatifs à examiner :{' '}
+              {dashboard.revenue.proofsToReview}
+            </p>
+          </section>
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-2 text-sm">
+            <h2 className="font-academic text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#114B36]" /> Inscriptions
+            </h2>
+            <p>
+              Actives : <strong>{dashboard.enrollments.active}</strong> · Terminées : {dashboard.enrollments.completed} ·
+              Audit : {dashboard.enrollments.auditors}
+            </p>
+            <p>Progression moyenne : {dashboard.enrollments.averageProgressPercent} %</p>
+            {dashboard.enrollments.byProgram.map((line) => (
+              <p key={line.programId} className="text-xs text-slate-600">
+                {line.code} — {line.students} inscrit(s), {line.averageProgressPercent} %
               </p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <p className="text-xs text-slate-500">Inscriptions actives</p>
-              <p className="font-mono-tabular text-2xl font-semibold text-slate-900 mt-1">
-                {data.kpis.totalEnrollments}
-              </p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <p className="text-xs text-slate-500">Assiduité webcam moyenne</p>
-              <p className="font-mono-tabular text-2xl font-semibold text-slate-900 mt-1">
-                {data.kpis.avgWebcamAttendancePercent}%
-              </p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <p className="text-xs text-slate-500">Progression moyenne</p>
-              <p className="font-mono-tabular text-2xl font-semibold text-slate-900 mt-1">
-                {data.kpis.avgProgressPercent}%
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200">
-                <h2 className="font-academic text-xl font-semibold text-slate-900">
-                  Performance par formation
-                </h2>
-              </div>
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
-                  <tr>
-                    <th className="py-3 px-5 font-semibold">Programme</th>
-                    <th className="py-3 px-5 font-semibold text-right">Inscrits</th>
-                    <th className="py-3 px-5 font-semibold text-right">Progression</th>
-                    <th className="py-3 px-5 font-semibold text-right">Assiduité</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 text-slate-700">
-                  {data.programBreakdown.map((pb) => (
-                    <tr key={pb.id}>
-                      <td className="py-3 px-5 font-medium text-slate-900">
-                        {pb.code} — {pb.title}
-                      </td>
-                      <td className="py-3 px-5 font-mono-tabular text-right">{pb.enrolledCount}</td>
-                      <td className="py-3 px-5 font-mono-tabular text-right">{pb.avgProgress}%</td>
-                      <td className="py-3 px-5 font-mono-tabular text-right">{pb.avgAttendance}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200">
-                <h2 className="font-academic text-xl font-semibold text-slate-900">
-                  Répartition par moyen de paiement
-                </h2>
-              </div>
-              <div className="divide-y divide-slate-200">
-                {data.revenueByMethod.map((rm) => (
-                  <div key={rm.method} className="px-6 py-3.5 flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-800">
-                      {formatPaymentMethodLabel(rm.method)} ({rm.count})
-                    </span>
-                    <span className="font-mono-tabular font-semibold text-slate-900">
-                      {formatCurrencyXof(rm.total)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+            ))}
+          </section>
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-2 text-sm">
+            <h2 className="font-academic text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <Shield className="w-4 h-4 text-[#114B36]" /> Assiduité vérifiée
+            </h2>
+            <p>
+              Taux tous suivis : <strong>{dashboard.attendance.averageVerifiedPercent} %</strong>
+            </p>
+            <p>
+              Séances en cours : {dashboard.attendance.liveSessions} · contrôles en attente :{' '}
+              {dashboard.attendance.pendingChallenges} · séances suspectes : {dashboard.attendance.flaggedSessions}
+            </p>
+          </section>
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-2 text-sm">
+            <h2 className="font-academic text-lg font-semibold text-slate-900">Activité</h2>
+            <p>
+              Comptes : {dashboard.activity.users} (dont {dashboard.activity.staff} membres d'équipe) · nouveaux ce
+              mois : {dashboard.activity.newThisMonth}
+            </p>
+            <p>
+              Examens à venir : {dashboard.activity.upcomingExamSessions} · copies attendues :{' '}
+              {dashboard.activity.registrationsAwaitingGrade} · documents en vigueur :{' '}
+              {dashboard.activity.certificatesIssued}
+            </p>
+            <p>
+              E-mails : {dashboard.activity.emailsQueued} en attente, {dashboard.activity.emailsFailed} en échec
+            </p>
+          </section>
         </div>
       )}
 
-      {/* Admissions Workflow */}
-      {tab === 'admissions' && (
+      {tab === 'comptes' && (
         <div className="space-y-4">
-          {data.admissions.map((adm) => (
-            <div key={adm.id} className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs text-slate-500">
-                    {adm.programCode} · {adm.programTitle}
-                  </p>
-                  <h2 className="font-academic text-2xl font-semibold text-slate-900">{adm.studentName}</h2>
-                  <p className="text-xs text-slate-600">
-                    {adm.email} · {adm.phone}
-                  </p>
-                </div>
-                <span
-                  className={`text-xs font-semibold px-3 py-1 rounded border ${
-                    adm.status === 'validated'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : adm.status === 'rejected'
-                      ? 'bg-red-50 border-red-200 text-red-800'
-                      : 'bg-amber-50 border-amber-200 text-amber-800'
-                  }`}
-                >
-                  {adm.status === 'validated' ? 'Admis' : adm.status === 'rejected' ? 'Rejeté' : 'À instruire'}
-                </span>
-              </div>
-
-              <p className="text-xs text-slate-700 bg-slate-50 p-3 rounded border border-slate-200">
-                <strong>Motivation :</strong> {adm.motivationNote}
-              </p>
-
-              <div className="text-xs text-slate-600">
-                <strong>Pièces :</strong> {adm.documents.map((d) => `${d.type} (${d.filename})`).join(' · ')}
-              </div>
-
-              {adm.status === 'pending' && (
-                <div className="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-100">
-                  <input
-                    type="text"
-                    placeholder="Commentaire ou motif de décision (obligatoire en cas de rejet)"
-                    value={decisionNotes[adm.id] || ''}
-                    onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [adm.id]: e.target.value }))}
-                    className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleAdmissionDecision(adm.id, 'validated')}
-                    className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded cursor-pointer"
-                  >
-                    Valider l’admission
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAdmissionDecision(adm.id, 'rejected')}
-                    className="px-4 py-2 border border-red-300 text-red-700 text-xs font-semibold rounded hover:bg-red-50 cursor-pointer"
-                  >
-                    Rejeter
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Catalog Management */}
-      {tab === 'catalog' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200">
-              <h2 className="font-academic text-xl font-semibold text-slate-900">Offres publiées & retraits</h2>
-            </div>
-            <div className="divide-y divide-slate-200">
-              {data.programBreakdown.map((p) => (
-                <div key={p.id} className="px-6 py-4 flex items-center justify-between gap-4 text-xs">
-                  <div>
-                    <p className="font-semibold text-sm text-slate-900">
-                      {p.code} — {p.title}
-                    </p>
-                    <p className="text-slate-500">
-                      {p.type === 'cursus' ? 'Cursus diplômant' : 'Formation ponctuelle'} ·{' '}
-                      {formatCurrencyXof(p.priceXof)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePublish(p.id)}
-                    className={`px-3.5 py-1.5 font-semibold rounded border cursor-pointer ${
-                      p.isPublished
-                        ? 'border-emerald-300 text-emerald-800 bg-emerald-50'
-                        : 'border-slate-300 text-slate-600 bg-slate-100'
-                    }`}
-                  >
-                    {p.isPublished ? 'Publiée (Retirer)' : 'Retirée (Publier)'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <form onSubmit={handleCreateProgram} className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-6 space-y-3">
-            <h2 className="font-academic text-xl font-semibold text-slate-900">Publier une nouvelle offre</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void loadUsers(userQuery);
+            }}
+            className="flex gap-2"
+          >
             <input
               type="text"
-              required
-              value={newCode}
-              onChange={(e) => setNewCode(e.target.value)}
-              placeholder="Code unique (ex. MGT-101)"
-              className="w-full px-3 py-2 text-xs font-mono-tabular border border-slate-300 rounded"
+              value={userQuery}
+              onChange={(e) => setUserQuery(e.target.value)}
+              placeholder="Nom, adresse ou téléphone…"
+              aria-label="Recherche de compte"
+              className="flex-1 max-w-sm px-3 py-2 text-xs border border-slate-300 rounded-md"
             />
-            <input
-              type="text"
-              required
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Intitulé complet de la formation"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded"
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value as 'cursus' | 'ponctuelle')}
-                className="px-3 py-2 text-xs border border-slate-300 rounded bg-white"
-              >
-                <option value="ponctuelle">Formation ponctuelle</option>
-                <option value="cursus">Cursus diplômant</option>
-              </select>
-              <input
-                type="text"
-                required
-                value={newDomain}
-                onChange={(e) => setNewDomain(e.target.value)}
-                placeholder="Domaine"
-                className="px-3 py-2 text-xs border border-slate-300 rounded"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="number"
-                required
-                value={newPrice}
-                onChange={(e) => setNewPrice(Number(e.target.value))}
-                placeholder="Tarif (GNF)"
-                className="px-3 py-2 text-xs font-mono-tabular border border-slate-300 rounded"
-              />
-              <input
-                type="number"
-                required
-                value={newHours}
-                onChange={(e) => setNewHours(Number(e.target.value))}
-                placeholder="Volume horaire"
-                className="px-3 py-2 text-xs font-mono-tabular border border-slate-300 rounded"
-              />
-            </div>
-            <label className="flex items-center gap-2 text-xs text-slate-700">
-              <input
-                type="checkbox"
-                checked={newAudit}
-                onChange={(e) => setNewAudit(e.target.checked)}
-                className="accent-[#114B36]"
-              />
-              Ouvrir la voie d’audit gratuite (14 jours)
-            </label>
             <button
               type="submit"
-              className="w-full py-2.5 bg-[#114B36] text-white text-xs font-semibold rounded cursor-pointer"
+              className="px-3 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
             >
-              Publier dans le catalogue
+              Rechercher
             </button>
           </form>
-        </div>
-      )}
-
-      {/* Finance & Installments */}
-      {tab === 'finance' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-academic text-2xl font-semibold text-slate-900">
-              Suivi des échéanciers et relances automatiques
-            </h2>
-            <button
-              type="button"
-              onClick={handleDownloadCsv}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
-            >
-              <Download className="w-4 h-4" /> Exporter comptabilité (CSV)
-            </button>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
-                <tr>
-                  <th className="py-3 px-5 font-semibold">Étudiant</th>
-                  <th className="py-3 px-5 font-semibold">Échéance</th>
-                  <th className="py-3 px-5 font-semibold text-right">Montant</th>
-                  <th className="py-3 px-5 font-semibold">Statut</th>
-                  <th className="py-3 px-5 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 text-slate-700">
-                {data.installments.map((inst) => (
-                  <tr key={inst.id}>
-                    <td className="py-3 px-5">
-                      <span className="font-semibold text-slate-900 block">{inst.studentName}</span>
-                      <span className="text-slate-500">{inst.programTitle}</span>
-                    </td>
-                    <td className="py-3 px-5 font-mono-tabular">
-                      {inst.label} ({new Date(inst.dueDate).toLocaleDateString('fr-FR')})
-                    </td>
-                    <td className="py-3 px-5 font-mono-tabular font-semibold text-right">
-                      {formatCurrencyXof(inst.amountXof)}
-                    </td>
-                    <td className="py-3 px-5">
-                      {inst.status === 'paid' ? 'Réglée' : `En attente (${inst.reminderSentCount} relance)`}
-                    </td>
-                    <td className="py-3 px-5 text-right space-x-2">
-                      {inst.status !== 'paid' && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleSendReminder(inst.id)}
-                            className="px-3 py-1 border border-slate-300 rounded hover:bg-slate-50 font-semibold cursor-pointer"
-                          >
-                            Relancer
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBlock(inst.enrollmentId)}
-                            className="px-3 py-1 border border-red-200 text-red-700 rounded hover:bg-red-50 font-semibold cursor-pointer"
-                          >
-                            {inst.enrollmentStatus === 'blocked_payment' ? 'Débloquer' : 'Bloquer accès'}
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Exams & Certificates */}
-      {tab === 'exams' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200">
-              <h2 className="font-academic text-xl font-semibold text-slate-900">
-                Validation des évaluations présentielles
-              </h2>
-            </div>
-            <div className="divide-y divide-slate-200">
-              {data.examRegistrations.map((er) => (
-                <div key={er.id} className="px-6 py-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+          {users && (
+            <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 text-xs">
+              {users.users.map((user) => (
+                <div key={user.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-sm text-slate-900">{er.studentName}</p>
-                    <p className="text-slate-600">{er.examTitle}</p>
-                    <p className="font-mono-tabular text-slate-500">
-                      Note : {er.scoreOutOf20 !== null ? `${er.scoreOutOf20}/20` : 'En attente de saisie enseignant'}
+                    <p className="font-semibold text-slate-900">
+                      {user.displayName}{' '}
+                      <span className="font-normal text-slate-500">
+                        {user.email || 'adresse effacée'} · {user.role}
+                      </span>
+                    </p>
+                    <p className="text-slate-500">
+                      {user.academicStatus} · {user.enrollmentsCount} inscription(s)
+                      {!user.isActive ? ` · désactivé (${user.deactivationReason ?? 'sans motif'})` : ''}
+                      {user.anonymizedAt ? ' · anonymisé' : ''}
                     </p>
                   </div>
-                  <div>
-                    {er.validatedByAdmin ? (
-                      <span className="text-emerald-700 font-semibold">Validé & Certifié</span>
-                    ) : er.canIssueCertificate ? (
-                      <button
-                        type="button"
-                        onClick={() => handleIssueCertificate(er.id)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#114B36] text-white font-semibold rounded cursor-pointer"
-                      >
-                        <Award className="w-3.5 h-3.5" /> Émettre le certificat ({er.suggestedMention})
-                      </button>
-                    ) : (
-                      <span className="text-slate-500">Conditions présentielles non réunies</span>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setUserDetail(await apiRequest<AdminUserDetailDto>(`/api/admin/users/${user.id}`).catch(() => null));
+                      }}
+                      className="px-2.5 py-1 border border-slate-300 rounded hover:border-[#114B36] cursor-pointer"
+                    >
+                      Fiche
+                    </button>
+                    {session.hasPermission('users:manage') && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const reason = window.prompt("Motif de désactivation :");
+                            if (reason === null) return;
+                            const res = await apiRequest(`/api/admin/users/${user.id}/status`, {
+                              method: 'POST',
+                              body: JSON.stringify({ isActive: user.isActive ? false : true, reason }),
+                            }).catch((err) => {
+                              setNotice(err instanceof Error ? err.message : 'Action refusée.');
+                              return null;
+                            });
+                            if (res) await loadUsers(userQuery);
+                          }}
+                          className="px-2.5 py-1 border border-slate-300 rounded hover:border-[#114B36] cursor-pointer"
+                        >
+                          {user.isActive ? 'Désactiver' : 'Réactiver'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm('Anonymiser ce compte de façon irréversible ? Saisissez CONFIRMER :')) return;
+                            const res = await apiRequest(`/api/admin/users/${user.id}/anonymize`, {
+                              method: 'POST',
+                              body: JSON.stringify({ confirmEmail: user.email }),
+                            }).catch((err) => {
+                              setNotice(err instanceof Error ? err.message : 'Anonymisation refusée.');
+                              return null;
+                            });
+                            if (res) {
+                              setNotice('Compte anonymisé.');
+                              await loadUsers(userQuery);
+                            }
+                          }}
+                          className="px-2.5 py-1 border border-red-200 text-red-700 rounded hover:bg-red-50 cursor-pointer"
+                        >
+                          Anonymiser
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200">
-              <h2 className="font-academic text-xl font-semibold text-slate-900">Certificats délivrés</h2>
-            </div>
-            <div className="divide-y divide-slate-200">
-              {data.certificates.map((c) => (
-                <div key={c.id} className="px-6 py-3.5 text-xs space-y-0.5">
-                  <p className="font-mono-tabular font-semibold text-[#114B36]">{c.certificateNumber}</p>
-                  <p className="font-semibold text-slate-900">{c.holderName}</p>
-                  <p className="text-slate-600">
-                    {c.programTitle} · {c.mention || 'Validé'}
-                  </p>
-                </div>
+          )}
+          {userDetail && (
+            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <h3 className="font-academic text-lg font-semibold text-slate-900">
+                  Fiche de {userDetail.displayName}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setUserDetail(null)}
+                  className="text-slate-500 hover:text-slate-900 cursor-pointer"
+                >
+                  Fermer
+                </button>
+              </div>
+              <p>
+                Rôle : {userDetail.role} · statut : {userDetail.academicStatus} · sessions actives :{' '}
+                {userDetail.activeSessions} · mot de passe choisi : {userDetail.passwordSet ? 'oui' : 'non'}
+              </p>
+              {userDetail.payments && (
+                <p>
+                  Encaissements : {userDetail.payments.count} pour{' '}
+                  {formatCurrencyGnf(userDetail.payments.totalGnf)}
+                </p>
+              )}
+              {userDetail.enrollments.map((enrollment) => (
+                <p key={enrollment.id} className="text-slate-600">
+                  {enrollment.program.title} — {enrollment.track} · {enrollment.status} · progression{' '}
+                  {enrollment.progressPercent} % · assiduité {enrollment.attendancePercent} %
+                </p>
               ))}
+              {userDetail.certificates.map((certificate) => (
+                <p key={certificate.id} className="text-slate-600">
+                  {certificate.certificateNumber} — {certificate.docTitle} ({certificate.status})
+                </p>
+              ))}
+              <button
+                type="button"
+                onClick={async () => {
+                  await apiDownload(`/api/admin/exports/enrollments.csv`, 'inscriptions.csv');
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-slate-300 rounded hover:border-[#114B36] cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" /> Exporter les inscriptions (CSV)
+              </button>
             </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'admissions' && (
+        <div className="space-y-4 text-xs text-slate-600">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
+            <h2 className="font-academic text-lg font-semibold text-slate-900">Dossiers d'admission</h2>
+            <p>
+              Les dossiers se traitent dans l'API (<code>PATCH /api/admin/admission-documents/:id</code> et{' '}
+              <code>POST /api/admin/admissions/:id/decision</code>) ; l'écran dédié arrive avec la consolidation de
+              l'interface.
+            </p>
+            <button
+              type="button"
+              onClick={() => void apiDownload('/api/admin/exports/enrollments.csv', 'inscriptions.csv')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-800 rounded hover:border-[#114B36] cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Inscriptions CSV
+            </button>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
+            <h2 className="font-academic text-lg font-semibold text-slate-900">Examens et documents signés</h2>
+            <p>
+              Sessions d'examen, émargement, notes et publication sont pilotés par la direction pédagogique depuis le
+              portail enseignant ; le registre des documents signés se consulte par formation (
+              <code>GET /api/certificates?programId=…</code>) et le retrait se fait avec motif.
+            </p>
           </div>
         </div>
       )}
 
-      {/* Security & Resend Transactional Logs */}
-      {tab === 'logs' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="font-academic text-xl font-semibold text-slate-900">Journaux d’accès & sécurité</h2>
-              <ShieldCheck className="w-4 h-4 text-[#114B36]" />
-            </div>
-            <div className="divide-y divide-slate-200 max-h-[460px] overflow-y-auto">
-              {data.securityLogs.map((log) => (
-                <div key={log.id} className="px-5 py-3 text-xs space-y-0.5">
-                  <div className="flex items-center justify-between text-slate-500 font-mono-tabular">
-                    <span>{log.event_type}</span>
-                    <span>{new Date(log.created_at).toLocaleString('fr-FR')}</span>
-                  </div>
-                  <p className="text-slate-800">{log.details}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {log.email || 'Anonyme'} · IP {log.ip_address}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
+      {tab === 'reglages' && settings && (
+        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3 max-w-xl">
+          <h2 className="font-academic text-lg font-semibold text-slate-900 flex items-center gap-2">
+            <RefreshCw className="w-4 h-4 text-[#114B36]" /> Réglages (version du {settings.updatedAt ?? 'jamais modifié'})
+          </h2>
+          <label className="block text-xs text-slate-700" htmlFor="setting-grace">
+            Délai de grâce avant blocage (jours, 0–90)
+          </label>
+          <input
+            id="setting-grace"
+            type="number"
+            min={0}
+            max={90}
+            value={graceInput}
+            onChange={(e) => setGraceInput(e.target.value)}
+            className="w-32 px-3 py-2 text-xs border border-slate-300 rounded-md"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await apiRequest<AdminSettingsDto>('/api/admin/settings', {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  settings: { installmentGraceDays: Number(graceInput) },
+                  expectedUpdatedAt: settings.updatedAt,
+                }),
+              }).catch((err) => {
+                setNotice(err instanceof Error ? err.message : 'Modification refusée.');
+                return null;
+              });
+              if (res) {
+                setSettings(res);
+                setNotice('Réglages mis à jour.');
+              }
+            }}
+            className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
+          >
+            Enregistrer
+          </button>
+        </div>
+      )}
 
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="font-academic text-xl font-semibold text-slate-900">
-                Messagerie transactionnelle (Resend)
-              </h2>
-              <Mail className="w-4 h-4 text-[#114B36]" />
-            </div>
-            <div className="divide-y divide-slate-200 max-h-[460px] overflow-y-auto">
-              {data.emailLogs.map((em) => (
-                <div key={em.id} className="px-5 py-3 text-xs space-y-0.5">
-                  <div className="flex items-center justify-between text-slate-500 font-mono-tabular">
-                    <span>{em.template_key}</span>
-                    <span>{em.status}</span>
-                  </div>
-                  <p className="font-semibold text-slate-900">{em.subject}</p>
-                  <p className="text-[11px] text-slate-500">
-                    À : {em.recipient_email} · {new Date(em.created_at).toLocaleString('fr-FR')}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
+      {tab === 'journaux' && (
+        <div className="space-y-6 text-xs">
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
+            <h2 className="font-academic text-lg font-semibold text-slate-900">Actions d'administration</h2>
+            {audit?.entries.map((entry) => (
+              <p key={entry.id} className="text-slate-600 border-t border-slate-100 pt-1">
+                {new Date(entry.at).toLocaleString('fr-FR')} · {entry.actor?.name ?? 'système'} · {entry.action}{' '}
+                {entry.targetType ? `(${entry.targetType} ${entry.targetId})` : ''}
+              </p>
+            ))}
+          </section>
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
+            <h2 className="font-academic text-lg font-semibold text-slate-900">Événements de sécurité</h2>
+            {security?.entries.map((entry) => (
+              <p
+                key={entry.id}
+                className={`border-t border-slate-100 pt-1 ${
+                  entry.severity === 'critical' ? 'text-red-700' : entry.severity === 'warning' ? 'text-amber-800' : 'text-slate-600'
+                }`}
+              >
+                {new Date(entry.at).toLocaleString('fr-FR')} · {entry.eventType} · {entry.details}
+              </p>
+            ))}
+          </section>
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
+            <h2 className="font-academic text-lg font-semibold text-slate-900">File d'envoi des e-mails</h2>
+            {emails?.jobs.map((job) => (
+              <div key={job.id} className="border-t border-slate-100 pt-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-slate-600">
+                  {new Date(job.at).toLocaleString('fr-FR')} · {job.templateKey} → {job.recipientEmail} ·{' '}
+                  <span
+                    className={
+                      job.status === 'failed' ? 'text-red-700' : job.status === 'sent' ? 'text-emerald-700' : 'text-slate-600'
+                    }
+                  >
+                    {job.status}
+                  </span>
+                  {job.error ? ` (${job.error})` : ''}
+                </p>
+                {(job.status === 'failed' || job.status === 'cancelled') && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await apiRequest<{ job: { status: string } }>(`/api/admin/email-jobs/${job.id}/retry`, {
+                        method: 'POST',
+                        body: JSON.stringify({}),
+                      }).catch((err) => {
+                        setNotice(err instanceof Error ? err.message : 'Relance refusée.');
+                        return null;
+                      });
+                      if (res) {
+                        setNotice('Message remis en file.');
+                        await loadLogs();
+                      }
+                    }}
+                    className="px-2.5 py-1 border border-slate-300 rounded hover:border-[#114B36] cursor-pointer"
+                  >
+                    Relancer
+                  </button>
+                )}
+              </div>
+            ))}
+          </section>
         </div>
       )}
     </div>
