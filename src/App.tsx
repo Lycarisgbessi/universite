@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes, useLocation, useParams } from 'react-router';
 import { apiRequest } from './lib/api';
 import { SessionProvider, useSession } from './lib/session';
 import type { ProgramDto } from '../shared/api/programs.ts';
@@ -9,7 +9,14 @@ import { VerifyCertificateView } from './components/VerifyCertificateView';
 import { AuthView } from './components/AuthView';
 import { ProgramDetailView } from './components/ProgramDetailView';
 import { PersonalSpaceView } from './components/PersonalSpaceView';
+import { CourseRoomLms } from './components/CourseRoomLms';
 import { useNavigate } from 'react-router';
+
+/** Route paramétrée : extrait l'identifiant de la formation pour la salle de cours. */
+function CourseRoomRoute() {
+  const params = useParams();
+  return <CourseRoomLms programId={Number(params.programId) || 0} />;
+}
 
 /** Connexion : après ouverture de session, chacun rejoint son écran selon son rôle. */
 function AuthRedirect({ onSuccess }: { onSuccess: () => void }) {
@@ -107,7 +114,7 @@ function Shell() {
             }
           />
           <Route path="/espace-personnel" element={<PersonalSpaceView />} />
-          <Route path="/salle/:programId" element={<PlaceholderPage title="Salle de cours" />} />
+          <Route path="/salle/:programId" element={<CourseRoomRoute />} />
           <Route path="/enseignant" element={<PlaceholderPage title="Portail enseignant" />} />
           <Route path="/administration" element={<PlaceholderPage title="Back-office" />} />
           <Route path="*" element={<PlaceholderPage title="Page introuvable" />} />

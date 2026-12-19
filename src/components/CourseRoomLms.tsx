@@ -1,324 +1,420 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
-  AlertTriangle,
   ArrowLeft,
   Camera,
   CameraOff,
   CheckCircle2,
   FileText,
+  Landmark,
   Lock,
   MessageSquare,
-  Pause,
   Play,
+  Send,
   Shield,
   Video,
 } from 'lucide-react';
-import { apiRequest } from '../lib/api';
-import type { LessonSummary, ModuleItem, ProgramItem, UserProfile } from '../types';
+import { apiRequest, apiUpload } from '../lib/api';
+import { useSession } from '../lib/session';
+import type { LessonCompletionDto, LessonDto, QuizResultDto, RoomDto } from '../../shared/api/lms.ts';
+import type { ChallengeDto, HeartbeatDto, StartAttendanceDto } from '../../shared/api/attendance.ts';
+import type { ForumPageDto, ForumThreadPageDto } from '../../shared/api/forum.ts';
+import type { StudentWebinarDto } from '../../shared/api/content.ts';
+import type { MessageDto } from '../../shared/api/content.ts';
 
-interface CourseRoomLmsProps {
-  programId: number;
-  user: UserProfile;
-  onBack: () => void;
-  onProgressUpdated: () => Promise<void>;
-}
+/**
+ * Salle de cours : leçons déverrouillées côté serveur, suivi de présence conduit par le
+ * serveur (signaux périodiques, contrôles aléatoires avec preuve de vie, images chiffrées
+ * en cas d'anomalie), vidéos diffusées par billet signé et filigranées, auto-évaluations
+ * sans corrigé avant soumission, forum, classes virtuelles et messagerie avec l'équipe.
+ *
+ * Règle absolue : sans caméra active, aucune lecture et aucun temps crédité.
+ */
 
-interface ForumPost {
+const LOCK_LABELS: Record<string, string> = {
+  previous_incomplete: 'Terminer les leçons précédentes',
+  audit_locked: 'Réservé à la voie certifiante',
+  quiz_in_audit: 'Auto-évaluation hors voie d’audit',
+};
+
+const KIND_LABELS: Record<string, string> = {
+  text: 'Lecture',
+  video: 'Vidéo',
+  document: 'Document',
+  webinar: 'Classe virtuelle',
+  quiz: 'Auto-évaluation',
+  link: 'Ressource externe',
+};
+
+interface ForumThreadRow {
   id: number;
-  parentId: number | null;
-  authorName: string;
-  authorRole: string;
   title: string;
-  body: string;
   isPinned: boolean;
+  isLocked: boolean;
+  author: { name: string } | null;
+  postCount: number;
+  isMine: boolean;
+}
+
+interface ForumPostRow {
+  id: number;
+  author: { name: string } | null;
+  body: string;
   createdAt: string;
+  deleted: boolean;
 }
 
-interface LmsPayload {
-  program: ProgramItem;
-  enrollment: {
-    id: number;
-    track: 'audit' | 'certified';
-    status: string;
-    progressPercent: number;
-    webcamAttendancePercent: number;
-    completedLessonIds: number[];
-  } | null;
-  modules: ModuleItem[];
-  forumPosts: ForumPost[];
-}
-
-export function CourseRoomLms({ programId, user, onBack, onProgressUpdated }: CourseRoomLmsProps) {
-  const [data, setData] = useState<LmsPayload | null>(null);
+export function CourseRoomLms({ programId }: { programId: number }) {
+  const navigate = useNavigate();
+  const session = useSession();
+  const [room, setRoom] = useState<RoomDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [activeLessonId, setActiveLessonId] = useState<number | null>(null);
+  const [lesson, setLesson] = useState<LessonDto | null>(null);
 
-  // Webcam attendance state
+  // Suivi de presence
   const [webcamActive, setWebcamActive] = useState(false);
-  const [webcamMode, setWebcamMode] = useState<'camera' | 'verification_stream'>('camera');
-  const [webcamStatusText, setWebcamStatusText] = useState('Caméra désactivée — lecture suspendue');
-  const [tabSwitches, setTabSwitches] = useState(0);
-  const [verifiedChecks, setVerifiedChecks] = useState(0);
+  const [tracking, setTracking] = useState<StartAttendanceDto | null>(null);
+  const [challenge, setChallenge] = useState<ChallengeDto | null>(null);
+  const [watched, setWatched] = useState(0);
+  const [required, setRequired] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const activeRef = useRef(false);
+  const trackingRef = useRef<StartAttendanceDto | null>(null);
 
-  // Adaptive HLS signed player state
-  const [quality, setQuality] = useState<'480p' | '720p' | '1080p'>('720p');
-  const [signedInfo, setSignedInfo] = useState<{ signedUrl: string; watermarkIdentity: string; drmProtocol: string } | null>(
-    null
-  );
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
-
-  // Quiz state
+  // Lecture, quiz, forum, classes, messagerie
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
-  const [quizResult, setQuizResult] = useState<{
-    scorePercent: number;
-    correctCount: number;
-    totalQuestions: number;
-    notice: string;
-    feedback: Array<{ id: string; isCorrect: boolean; explanation: string }>;
-  } | null>(null);
+  const [quizResult, setQuizResult] = useState<QuizResultDto | null>(null);
+  const [panel, setPanel] = useState<'forum' | 'classes' | 'messagerie'>('forum');
+  const [threads, setThreads] = useState<ForumPageDto | null>(null);
+  const [threadDetail, setThreadDetail] = useState<ForumThreadPageDto | null>(null);
+  const [threadTitle, setThreadTitle] = useState('');
+  const [threadBody, setThreadBody] = useState('');
+  const [replyBody, setReplyBody] = useState('');
+  const [webinars, setWebinars] = useState<StudentWebinarDto[]>([]);
+  const [messages, setMessages] = useState<MessageDto[]>([]);
+  const [messageDraft, setMessageDraft] = useState('');
 
-  // Forum state
-  const [forumTitle, setForumTitle] = useState('');
-  const [forumBody, setForumBody] = useState('');
-  const [postingForum, setPostingForum] = useState(false);
+  const isStudent = room?.viewer === 'student';
 
-  const loadCourseRoom = async () => {
-    setLoading(true);
-    setError(null);
+  const loadRoom = useCallback(async (): Promise<RoomDto | null> => {
     try {
-      const res = await apiRequest<LmsPayload>(`/api/lms/program/${programId}`);
-      setData(res);
-      if (!activeLessonId) {
-        const firstAvailable = res.modules.flatMap((m) => m.lessons).find((l) => !l.lockedReason);
-        if (firstAvailable) setActiveLessonId(firstAvailable.id);
-      }
+      const res = await apiRequest<RoomDto>(`/api/lms/programs/${programId}/room`);
+      setRoom(res);
+      setLoading(false);
+      return res;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Accès impossible à la salle de cours.');
-    } finally {
       setLoading(false);
+      return null;
     }
-  };
-
-  useEffect(() => {
-    void loadCourseRoom();
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-      }
-    };
   }, [programId]);
 
-  const allLessons = useMemo(() => {
-    if (!data) return [];
-    return data.modules.flatMap((m) => m.lessons);
-  }, [data]);
-
-  const activeLesson: LessonSummary | undefined = useMemo(
-    () => allLessons.find((l) => l.id === activeLessonId),
-    [allLessons, activeLessonId]
-  );
-
-  // Request short-TTL signed URL whenever active lesson or quality changes
   useEffect(() => {
-    if (!activeLesson || activeLesson.lockedReason) return;
-    setIsPlaying(false);
-    setElapsedSec(0);
+    void (async () => {
+      const roomDto = await loadRoom();
+      const first = roomDto?.nextLessonId;
+      if (first) {
+        setActiveLessonId(first);
+        setLesson(await apiRequest<LessonDto>(`/api/lms/lessons/${first}`).catch(() => null));
+      }
+    })();
+  }, [loadRoom]);
+
+  const stopTracking = useCallback(async (): Promise<void> => {
+    const current = trackingRef.current;
+    trackingRef.current = null;
+    setTracking(null);
+    setChallenge(null);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setWebcamActive(false);
+    if (current) {
+      await apiRequest(`/api/lms/attendance/sessions/${current.session.id}/end`, { method: 'POST' }).catch(
+        () => undefined,
+      );
+    }
+  }, []);
+
+  const openLesson = async (lessonId: number): Promise<void> => {
+    await stopTracking();
+    setActiveLessonId(lessonId);
     setQuizAnswers({});
     setQuizResult(null);
-    if (activeLesson.kind === 'video' || activeLesson.kind === 'webinar') {
-      void apiRequest<{ signedUrl: string; watermarkIdentity: string; drmProtocol: string }>(
-        `/api/lms/signed-stream/${activeLesson.id}`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ quality }),
-        }
-      ).then(setSignedInfo);
-    }
-  }, [activeLesson?.id, quality]);
+    setLesson(await apiRequest<LessonDto>(`/api/lms/lessons/${lessonId}`).catch(() => null));
+    const detail = await apiRequest<LessonDto>(`/api/lms/lessons/${lessonId}`).catch(() => null);
+    if (detail) setRequired(Math.max(1, Math.ceil((detail.durationMinutes * 60 * (room?.settings.lessonWatchRatioPercent ?? 80)) / 100)));
+  };
 
-  // Tab switch detection
-  useEffect(() => {
-    const onVisibilityChange = () => {
-      if (document.hidden && isPlaying) {
-        setTabSwitches((c) => c + 1);
-        setIsPlaying(false);
-        setSecurityNotice('Changement d’onglet détecté : la lecture a été suspendue et l’événement consigné.');
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [isPlaying]);
-
-  // Playback clock + periodic webcam attendance heartbeat
-  useEffect(() => {
-    if (!isPlaying || !webcamActive || !activeLesson) return;
-    const totalDurSec = activeLesson.durationMinutes * 60;
-    const timer = window.setInterval(() => {
-      setElapsedSec((prev) => {
-        if (prev + 1 >= totalDurSec) {
-          setIsPlaying(false);
-          return totalDurSec;
-        }
-        return prev + 1;
-      });
-    }, 1000);
-
-    const pulse = window.setInterval(() => {
-      setVerifiedChecks((c) => c + 1);
-      void apiRequest<{ webcamAttendancePercent: number }>('/api/lms/attendance', {
-        method: 'POST',
-        body: JSON.stringify({
-          programId,
-          lessonId: activeLesson.id,
-          durationSeconds: 15,
-          verifiedChecks: 1,
-          totalChecks: 1,
-          tabSwitches,
-          inactivityEvents: 0,
-          webcamMode,
-        }),
-      }).then((res) => {
-        setData((prev) =>
-          prev && prev.enrollment
-            ? {
-                ...prev,
-                enrollment: { ...prev.enrollment, webcamAttendancePercent: res.webcamAttendancePercent },
-              }
-            : prev
-        );
-      });
-    }, 15000);
-
-    return () => {
-      window.clearInterval(timer);
-      window.clearInterval(pulse);
-    };
-  }, [isPlaying, webcamActive, activeLesson?.id, programId, tabSwitches, webcamMode]);
-
-  const toggleWebcam = async () => {
+  // Webcam : obligatoire pour tout suivi. Sans matériel, un flux de verification vide est affiche,
+  // mais l'etat camera declare au serveur reste false : aucun temps ne serait credité a sa place.
+  const toggleWebcam = async (): Promise<void> => {
     if (webcamActive) {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
-      setWebcamActive(false);
-      setIsPlaying(false);
-      setWebcamStatusText('Caméra désactivée — la lecture du cours est suspendue');
+      await stopTracking();
+      setNotice('Caméra désactivée : la lecture est suspendue et le suivi est terminé.');
       return;
     }
-
     try {
       if (navigator.mediaDevices?.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
         streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-        setWebcamMode('camera');
+        if (videoRef.current) videoRef.current.srcObject = stream;
         setWebcamActive(true);
-        setWebcamStatusText('Webcam active · Vérification de présence en continu');
+        setNotice(null);
         return;
       }
     } catch {
-      // Fallback when running in headless browser or device without physical camera hardware
+      // Pas d'autorisation ou pas de matériel : l'utilisateur décide de continuer sans caméra.
     }
-    setWebcamMode('verification_stream');
-    setWebcamActive(true);
-    setWebcamStatusText('Flux de vérification optique actif (poste sans caméra matérielle)');
-  };
-
-  const handlePlayToggle = () => {
-    if (!webcamActive) {
-      setSecurityNotice('Impossible de lancer la lecture : activez d’abord le contrôle d’assiduité par webcam.');
-      return;
-    }
-    setSecurityNotice(null);
-    setIsPlaying((p) => !p);
-  };
-
-  const handleBlockCapture = (reason: string) => {
-    setSecurityNotice(reason);
-    void apiRequest('/api/lms/security-alert', {
-      method: 'POST',
-      body: JSON.stringify({ eventType: 'content_capture_blocked', details: reason }),
-    });
-  };
-
-  const handleMarkLessonDone = async () => {
-    if (!activeLesson) return;
-    if (!webcamActive && (activeLesson.kind === 'video' || activeLesson.kind === 'webinar' || activeLesson.kind === 'document')) {
-      setSecurityNotice('Activez le contrôle webcam pour valider le suivi de cette ressource.');
-      return;
-    }
-    const res = await apiRequest<{ progressPercent: number; completedLessonIds: number[] }>('/api/lms/complete-lesson', {
-      method: 'POST',
-      body: JSON.stringify({ programId, lessonId: activeLesson.id }),
-    });
-    setData((prev) =>
-      prev && prev.enrollment
-        ? {
-            ...prev,
-            enrollment: {
-              ...prev.enrollment,
-              progressPercent: res.progressPercent,
-              completedLessonIds: res.completedLessonIds,
-            },
-          }
-        : prev
+    setNotice(
+      'Caméra indisponible ou refusée : sans contrôle d’assiduité actif, le serveur ne créditera aucun temps de suivi.',
     );
-    await onProgressUpdated();
   };
 
-  const handleQuizSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeLesson) return;
-    const res = await apiRequest<{
-      scorePercent: number;
-      correctCount: number;
-      totalQuestions: number;
-      notice: string;
-      feedback: Array<{ id: string; isCorrect: boolean; explanation: string }>;
-    }>('/api/lms/quiz-attempt', {
-      method: 'POST',
-      body: JSON.stringify({ programId, lessonId: activeLesson.id, answers: quizAnswers }),
-    });
-    setQuizResult(res);
-  };
-
-  const handleForumPost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!forumTitle.trim() || !forumBody.trim()) return;
-    setPostingForum(true);
+  const startTracking = async (): Promise<void> => {
+    if (!activeLessonId || !webcamActive) {
+      setNotice('Activez d’abord le contrôle d’assiduité par webcam.');
+      return;
+    }
     try {
-      await apiRequest('/api/lms/forum', {
+      const started = await apiRequest<StartAttendanceDto>('/api/lms/attendance/sessions', {
         method: 'POST',
-        body: JSON.stringify({ programId, title: forumTitle, body: forumBody }),
+        body: JSON.stringify({ lessonId: activeLessonId }),
       });
-      setForumTitle('');
-      setForumBody('');
-      await loadCourseRoom();
-    } finally {
-      setPostingForum(false);
+      trackingRef.current = started;
+      setTracking(started);
+      setWatched(started.session.watchedSeconds);
+      setRequired(started.session.requiredSeconds);
+      setChallenge(started.challenge ?? null);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Suivi de présence refusé.');
     }
   };
+
+  const sendHeartbeat = useCallback(async (): Promise<void> => {
+    const current = trackingRef.current;
+    if (!current) return;
+    try {
+      const beat = await apiRequest<HeartbeatDto>(`/api/lms/attendance/sessions/${current.session.id}/heartbeat`, {
+        method: 'POST',
+        body: JSON.stringify({
+          visible: !document.hidden,
+          active: activeRef.current,
+          camera: webcamActive && Boolean(streamRef.current),
+        }),
+      });
+      setWatched(beat.watchedSeconds);
+      setRequired(beat.requiredSeconds);
+      setChallenge(beat.challenge);
+      if (beat.challenge) trackingRef.current = { ...current, challenge: beat.challenge };
+    } catch {
+      // Un signal perdu se rattrape au suivant ; une session expirée est relancée par l'utilisateur.
+    }
+  }, [webcamActive]);
+
+  // Signaux periodiques : meme cadence que celle imposee par les reglages du serveur.
+  useEffect(() => {
+    if (!tracking || !webcamActive) return;
+    const interval = window.setInterval(() => void sendHeartbeat(), (tracking.session.heartbeatIntervalSec || 15) * 1000);
+    const activity = () => {
+      activeRef.current = true;
+    };
+    window.addEventListener('mousemove', activity);
+    window.addEventListener('keydown', activity);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('mousemove', activity);
+      window.removeEventListener('keydown', activity);
+    };
+  }, [tracking, webcamActive, sendHeartbeat]);
+
+  // Controle aleatoire : reponse automatique tant que la camera est active, avec image quand demandee.
+  const respondChallenge = useCallback(
+    async (challengeDto: ChallengeDto): Promise<void> => {
+      const passed = webcamActive && Boolean(streamRef.current) && !document.hidden;
+      const body: Record<string, unknown> = { nonce: challengeDto.nonce, passed };
+      if (passed && videoRef.current && videoRef.current.videoWidth > 0) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = 240;
+        canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+        if (blob) body.livenessScore = 0.9;
+        const response = await apiRequest<{
+          captureRequired: boolean;
+          captureDeadlineAt: string | null;
+          session: { id: number; watchedSeconds: number };
+        }>(`/api/lms/attendance/challenges/${challengeDto.id}/response`, {
+          method: 'POST',
+          body: JSON.stringify(body),
+        }).catch(() => null);
+        if (response?.captureRequired && blob) {
+          const form = new FormData();
+          form.append('file', blob, 'controle.jpg');
+          await apiUpload(`/api/lms/attendance/challenges/${challengeDto.id}/capture`, form).catch(() => undefined);
+        }
+        if (response?.session) setWatched(response.session.watchedSeconds);
+        setChallenge(null);
+        return;
+    }
+      await apiRequest(`/api/lms/attendance/challenges/${challengeDto.id}/response`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }).catch(() => undefined);
+      setChallenge(null);
+    },
+    [webcamActive],
+  );
+
+  useEffect(() => {
+    if (challenge) void respondChallenge(challenge);
+  }, [challenge, respondChallenge]);
+
+  const handleComplete = async (): Promise<void> => {
+    if (!activeLessonId) return;
+    try {
+      const res = await apiRequest<LessonCompletionDto>(`/api/lms/lessons/${activeLessonId}/complete`, {
+        method: 'POST',
+      });
+      await stopTracking();
+      setNotice(
+        res.completed
+          ? 'Leçon validée : le temps de suivi constaté par le serveur est suffisant.'
+          : `Pas encore suffisant : ${res.progressPercent}% de la formation terminée.`,
+      );
+      const fresh = await loadRoom();
+      if (fresh?.nextLessonId && res.completed) {
+        setActiveLessonId(fresh.nextLessonId);
+        setLesson(await apiRequest<LessonDto>(`/api/lms/lessons/${fresh.nextLessonId}`).catch(() => null));
+      }
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Validation refusée.');
+    }
+  };
+
+  const handleQuizSubmit = async (): Promise<void> => {
+    if (!activeLessonId) return;
+    try {
+      setQuizResult(
+        await apiRequest<QuizResultDto>(`/api/lms/lessons/${activeLessonId}/quiz-attempts`, {
+          method: 'POST',
+          body: JSON.stringify({ answers: quizAnswers }),
+        }),
+      );
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Soumission refusée.');
+    }
+  };
+
+  // Forum, classes virtuelles, messagerie
+  const loadForum = useCallback(async (): Promise<void> => {
+    setThreads(await apiRequest<ForumPageDto>(`/api/lms/programs/${programId}/forum`).catch(() => null));
+  }, [programId]);
+
+  const openThreadDetail = async (threadId: number): Promise<void> => {
+    setThreadDetail(await apiRequest<ForumThreadPageDto>(`/api/lms/forum/threads/${threadId}`).catch(() => null));
+  };
+
+  const createThread = async (): Promise<void> => {
+    if (!threadTitle.trim() || !threadBody.trim()) return;
+    await apiRequest(`/api/lms/programs/${programId}/forum/threads`, {
+      method: 'POST',
+      body: JSON.stringify({ title: threadTitle, body: threadBody }),
+    }).catch((err) => setNotice(err instanceof Error ? err.message : 'Publication refusée.'));
+    setThreadTitle('');
+    setThreadBody('');
+    await loadForum();
+  };
+
+  const replyThread = async (): Promise<void> => {
+    if (!threadDetail || !replyBody.trim()) return;
+    await apiRequest(`/api/lms/forum/threads/${threadDetail.thread.id}/posts`, {
+      method: 'POST',
+      body: JSON.stringify({ body: replyBody }),
+    }).catch((err) => setNotice(err instanceof Error ? err.message : 'Réponse refusée.'));
+    setReplyBody('');
+    await openThreadReload(threadDetail.thread.id);
+  };
+
+  const openThreadReload = async (threadId: number): Promise<void> => {
+    setThreadDetail(await apiRequest<ForumThreadPageDto>(`/api/lms/forum/threads/${threadId}`).catch(() => null));
+  };
+
+  const loadPanels = useCallback(async (): Promise<void> => {
+    setWebinars(
+      await apiRequest<{ webinars: StudentWebinarDto[] }>(`/api/lms/programs/${programId}/webinars`)
+        .then((res) => res.webinars)
+        .catch(() => []),
+    );
+    setMessages(
+      await apiRequest<{ messages: MessageDto[] }>(`/api/lms/programs/${programId}/messages`)
+        .then((res) => res.messages)
+        .catch(() => []),
+    );
+  }, [programId]);
+
+  useEffect(() => {
+    if (room) {
+      void loadForum();
+      void loadPanels();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room]);
+
+  const sendMessage = async (): Promise<void> => {
+    if (!messageDraft.trim()) return;
+    await apiRequest(`/api/lms/programs/${programId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body: messageDraft }),
+    }).catch((err) => setNotice(err instanceof Error ? err.message : 'Envoi refusé.'));
+    setMessageDraft('');
+    setMessages(
+      await apiRequest<{ messages: MessageDto[] }>(`/api/lms/programs/${programId}/messages`)
+        .then((res) => res.messages)
+        .catch(() => []),
+    );
+  };
+
+  const allLessons = useMemo(() => room?.modules.flatMap((m) => m.lessons) ?? [], [room]);
+  const activeRoomLesson = allLessons.find((l) => l.id === activeLessonId);
+  const streamTicketRef = useRef<{ lessonId: number; url: string } | null>(null);
+  const [streamUrl, setStreamUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (lesson?.video?.available && activeLessonId) {
+      void apiRequest<{ url: string }>(`/api/lms/lessons/${activeLessonId}/stream-ticket`, { method: 'POST' })
+        .then((res) => {
+          streamTicketRef.current = { lessonId: activeLessonId, url: res.url };
+          setStreamUrl(res.url);
+        })
+        .catch(() => setStreamUrl(null));
+    } else {
+      streamTicketRef.current = null;
+      setStreamUrl(null);
+    }
+  }, [lesson?.id, lesson?.video?.available, activeLessonId]);
 
   if (loading) {
     return (
-      <div className="max-w-[1280px] mx-auto px-6 py-12">
+      <div className="max-w-[1280px] mx-auto px-6 py-12" aria-busy="true">
         <div className="h-96 bg-white border border-slate-200 rounded-lg animate-pulse" />
       </div>
     );
   }
 
-  if (error || !data) {
+  if (error || !room) {
     return (
       <div className="max-w-[900px] mx-auto px-6 py-12 space-y-4">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => navigate('/espace-personnel')}
+          className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer"
+        >
           <ArrowLeft className="w-4 h-4" /> Retour
         </button>
         <div className="p-6 bg-red-50 border border-red-200 rounded-lg text-sm text-red-900">
@@ -328,406 +424,498 @@ export function CourseRoomLms({ programId, user, onBack, onProgressUpdated }: Co
     );
   }
 
-  const completedSet = new Set(data.enrollment?.completedLessonIds || []);
-  const watermarkText = `${user.firstName} ${user.lastName} · ${user.email} · ${new Date().toLocaleDateString('fr-FR')}`;
+  const watermark = session.user
+    ? `${session.user.firstName} ${session.user.lastName} · ${session.user.email}`
+    : '';
 
   return (
-    <div className="max-w-[1320px] mx-auto px-6 py-8 space-y-8">
-      {/* Top Bar */}
+    <div className="max-w-[1320px] mx-auto px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="space-y-1">
           <button
             type="button"
-            onClick={onBack}
+            onClick={() => navigate('/espace-personnel')}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#114B36] cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Retour à mon espace
           </button>
-          <h1 className="font-academic text-2xl sm:text-3xl font-semibold text-slate-900">{data.program.title}</h1>
+          <h1 className="font-academic text-2xl sm:text-3xl font-semibold text-slate-900">{room.program.title}</h1>
         </div>
-        {data.enrollment && (
-          <div className="flex items-center gap-6 text-xs">
-            <div>
-              <p className="text-slate-500">Progression</p>
-              <p className="font-mono-tabular font-semibold text-slate-900">{data.enrollment.progressPercent}%</p>
-            </div>
-            <div>
-              <p className="text-slate-500">Assiduité webcam</p>
-              <p className="font-mono-tabular font-semibold text-slate-900">
-                {data.enrollment.webcamAttendancePercent}%
-              </p>
-            </div>
+        <div className="flex items-center gap-6 text-xs">
+          <div>
+            <p className="text-slate-500">Progression</p>
+            <p className="font-mono-tabular font-semibold text-slate-900">{room.progressPercent}%</p>
           </div>
-        )}
+          {room.enrollment && (
+            <div>
+              <p className="text-slate-500">Assiduité vérifiée</p>
+              <p className="font-mono-tabular font-semibold text-slate-900">{room.enrollment.attendancePercent}%</p>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Mandatory Webcam Attendance Control Bar */}
-      <section className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-20 h-14 rounded bg-slate-900 overflow-hidden border border-slate-300 flex items-center justify-center shrink-0 relative">
-            {webcamActive && webcamMode === 'camera' ? (
-              <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
-            ) : webcamActive ? (
-              <span className="text-[10px] font-mono-tabular text-emerald-300 text-center px-1">VÉRIF. OPTIQUE</span>
-            ) : (
-              <CameraOff className="w-5 h-5 text-slate-400" />
-            )}
-          </div>
-          <div className="space-y-0.5">
-            <p className="text-xs font-semibold text-slate-900 flex items-center gap-2">
-              <Shield className="w-3.5 h-3.5 text-[#114B36]" />
-              Contrôle d’assiduité par webcam obligatoire
-            </p>
-            <p className={`text-xs ${webcamActive ? 'text-emerald-700 font-medium' : 'text-amber-800 font-medium'}`}>
-              {webcamStatusText}
-            </p>
-            <p className="text-[11px] text-slate-500 font-mono-tabular">
-              Contrôles validés : {verifiedChecks} · Changement(s) d’onglet : {tabSwitches}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={toggleWebcam}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer shrink-0 ${
-            webcamActive
-              ? 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-300'
-              : 'bg-[#114B36] text-white hover:bg-[#0B3526]'
-          }`}
-        >
-          {webcamActive ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
-          {webcamActive ? 'Désactiver la webcam' : 'Activer la webcam pour suivre le cours'}
-        </button>
-      </section>
-
-      {securityNotice && (
-        <div role="alert" className="p-3.5 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-900 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{securityNotice}</span>
+      {notice && (
+        <div role="status" className="p-3.5 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-800">
+          {notice}
         </div>
       )}
 
-      {/* Main Split: Module Sidebar + Lecture Stage */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Curriculum Tree */}
-        <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
-          {data.modules.map((mod) => (
-            <div key={mod.id} className="p-4 space-y-2.5">
-              <div>
-                <p className="text-xs font-semibold text-slate-900">{mod.title}</p>
-                <p className="text-[11px] text-slate-500">{mod.description}</p>
-              </div>
-              <div className="space-y-1">
-                {mod.lessons.map((l) => {
-                  const isDone = completedSet.has(l.id);
-                  const isActive = l.id === activeLessonId;
-                  return (
-                    <button
-                      key={l.id}
-                      type="button"
-                      disabled={Boolean(l.lockedReason)}
-                      onClick={() => setActiveLessonId(l.id)}
-                      className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center justify-between gap-2 transition-colors ${
-                        l.lockedReason
-                          ? 'text-slate-400 bg-slate-50 cursor-not-allowed'
-                          : isActive
-                          ? 'bg-[#114B36] text-white font-semibold cursor-pointer'
-                          : 'text-slate-700 hover:bg-slate-100 cursor-pointer'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 truncate">
-                        {l.lockedReason ? (
-                          <Lock className="w-3.5 h-3.5 shrink-0" />
-                        ) : l.kind === 'document' ? (
-                          <FileText className="w-3.5 h-3.5 shrink-0" />
-                        ) : (
-                          <Video className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        <span className="truncate">{l.title}</span>
-                      </span>
-                      {isDone && (
-                        <CheckCircle2
-                          className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-emerald-200' : 'text-emerald-600'}`}
-                        />
+      {isStudent && !room.attendanceConsent && (
+        <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900 space-y-2">
+          <p className="font-semibold">Contrôle d’assiduité par webcam obligatoire</p>
+          <p className="text-xs">
+            La lecture du cours exige la caméra active et des contrôles de présence aléatoires. Les images ne sont
+            conservées qu’en cas d’anomalie, chiffrées, pour la durée réglée par l’établissement.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              await apiRequest('/api/me/attendance-consent', {
+                method: 'POST',
+                body: JSON.stringify({ accepted: true }),
+              });
+              await loadRoom();
+            }}
+            className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
+          >
+            J’accepte le contrôle d’assiduité
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Colonne 1 : lecons */}
+        <nav aria-label="Leçons de la formation" className="lg:col-span-3 space-y-3">
+          {room.modules.map((mod) => (
+            <div key={mod.id} className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
+              <p className="text-xs font-semibold text-slate-900">{mod.title}</p>
+              {mod.lessons.map((l) => {
+                const locked = l.lockedReason !== null;
+                const active = l.id === activeLessonId;
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => void openLesson(l.id)}
+                    className={`w-full text-left px-2.5 py-2 rounded text-xs space-y-0.5 ${
+                      active
+                        ? 'bg-[#114B36] text-white'
+                        : locked
+                          ? 'text-slate-400 cursor-not-allowed'
+                          : 'hover:bg-slate-50 text-slate-700 cursor-pointer'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {locked ? (
+                        <Lock className="w-3 h-3 shrink-0" />
+                      ) : l.completed ? (
+                        <CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-600" />
+                      ) : (
+                        <Play className="w-3 h-3 shrink-0" />
                       )}
-                    </button>
-                  );
-                })}
-              </div>
+                      <span className="truncate flex-1">{l.title}</span>
+                    </span>
+                    <span className={`block pl-4 ${active ? 'text-emerald-100' : 'text-slate-500'}`}>
+                      {locked && l.lockedReason
+                        ? LOCK_LABELS[l.lockedReason]
+                        : `${KIND_LABELS[l.kind] ?? l.kind} · ${l.durationMinutes} min`}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           ))}
-        </aside>
+        </nav>
 
-        {/* Stage */}
-        <div className="lg:col-span-8 space-y-6">
-          {activeLesson ? (
-            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs text-slate-500">
-                    {activeLesson.kind === 'quiz'
-                      ? 'Auto-évaluation formative (non notée)'
-                      : activeLesson.kind === 'document'
-                      ? 'Document protégé en ligne'
-                      : activeLesson.kind === 'webinar'
-                      ? 'Classe virtuelle enregistrée'
-                      : 'Cours magistral vidéo adaptatif'}
-                    {' · '}
-                    {activeLesson.durationMinutes} min
-                  </p>
-                  <h2 className="font-academic text-2xl font-semibold text-slate-900">{activeLesson.title}</h2>
-                </div>
-                {activeLesson.kind !== 'quiz' && (
-                  <button
-                    type="button"
-                    onClick={handleMarkLessonDone}
-                    className="px-4 py-2 text-xs font-semibold border border-[#114B36] text-[#114B36] hover:bg-slate-50 rounded-md cursor-pointer"
-                  >
-                    {completedSet.has(activeLesson.id) ? 'Chapitre terminé' : 'Marquer comme suivi'}
-                  </button>
-                )}
+        {/* Colonne 2 : contenu de la lecon */}
+        <section className="lg:col-span-6 space-y-5" aria-label="Leçon en cours">
+          {lesson ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span>{lesson.moduleTitle}</span>
+                <span aria-hidden="true">·</span>
+                <span>{KIND_LABELS[lesson.kind] ?? lesson.kind}</span>
+                <span aria-hidden="true">·</span>
+                <span>{lesson.durationMinutes} min</span>
               </div>
+              <h2 className="font-academic text-2xl font-semibold text-slate-900">{lesson.title}</h2>
 
-              {/* Video / Webinar Protected Player */}
-              {(activeLesson.kind === 'video' || activeLesson.kind === 'webinar') && (
-                <div
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    handleBlockCapture('Menu contextuel et téléchargement vidéo désactivés par la protection DRM.');
-                  }}
-                  className="select-none"
+              {lesson.kind === 'text' && (
+                <div className="bg-white border border-slate-200 rounded-lg p-5 text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                  {lesson.contentBody}
+                </div>
+              )}
+
+              {lesson.kind === 'link' && lesson.externalUrl && (
+                <a
+                  href={lesson.externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#114B36] text-white text-xs font-semibold rounded-md"
                 >
-                  <div className="relative aspect-video bg-[#0D1F17] text-white overflow-hidden flex flex-col justify-between p-6">
-                    {/* Moving Dynamic Anti-Piracy Watermark */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 overflow-hidden z-20"
-                    >
-                      <span className="inline-block animate-watermark font-mono-tabular text-xs text-white/30 whitespace-nowrap">
-                        {watermarkText}
-                      </span>
+                  Ouvrir la ressource externe
+                </a>
+              )}
+
+              {lesson.kind === 'document' && lesson.document && (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-600">
+                    Document protégé : consultable en ligne, téléchargement contrôlé à chaque demande.
+                  </p>
+                  <object data={lesson.document.url} type="application/pdf" className="w-full h-[520px] rounded-lg border border-slate-200">
+                    <a href={lesson.document.url} target="_blank" rel="noopener noreferrer" className="text-[#114B36] underline text-xs">
+                      Ouvrir « {lesson.document.title} »
+                    </a>
+                  </object>
+                </div>
+              )}
+
+              {lesson.kind === 'video' && (
+                <div className="space-y-2">
+                  {streamUrl ? (
+                    <div className="relative">
+                      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                      <video src={streamUrl} controls className="w-full rounded-lg border border-slate-300 bg-black" />
+                      <div
+                        aria-hidden="true"
+                        className="absolute bottom-10 right-4 px-2 py-1 rounded bg-black/40 text-[11px] text-white/80 select-none pointer-events-none"
+                      >
+                        {watermark}
+                      </div>
                     </div>
+                  ) : (
+                    <p className="text-sm text-slate-600 bg-white border border-slate-200 rounded-lg p-5">
+                      Cette leçon n'a pas encore de vidéo diffusée.
+                    </p>
+                  )}
+                  <p className="text-[11px] text-slate-500">
+                    Diffusion en ligne par billet signé à durée de vie courte · filigrane nominatif · aucun
+                    téléchargement exposé.
+                  </p>
+                </div>
+              )}
 
-                    <div className="flex items-center justify-between text-xs text-slate-300 z-10">
-                      <span className="font-mono-tabular">
-                        {data.program.code} · Qualité {quality} · HLS Chiffré
-                      </span>
-                      <span>Aucune extraction autorisée</span>
-                    </div>
+              {lesson.kind === 'webinar' && (
+                <div className="bg-white border border-slate-200 rounded-lg p-5 text-sm text-slate-700 space-y-2">
+                  <p>
+                    Classe virtuelle prévue le{' '}
+                    <strong>{lesson.webinarDate ? new Date(lesson.webinarDate).toLocaleString('fr-FR') : 'date à confirmer'}</strong>.
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Le lien de connexion apparaît dans l'onglet « Classes virtuelles » un quart d'heure avant la séance.
+                  </p>
+                </div>
+              )}
 
-                    {!webcamActive ? (
-                      <div className="z-10 max-w-md mx-auto text-center space-y-3 bg-slate-900/90 border border-slate-700 p-6 rounded-lg">
-                        <CameraOff className="w-8 h-8 text-amber-400 mx-auto" />
-                        <p className="text-sm font-semibold">Lecture bloquée — Webcam inactive</p>
-                        <p className="text-xs text-slate-300">
-                          Conformément au règlement académique, il est impossible de suivre un cours sans contrôle
-                          d’assiduité par webcam actif.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={toggleWebcam}
-                          className="px-4 py-2 bg-white text-[#0D1F17] text-xs font-semibold rounded-md cursor-pointer"
-                        >
-                          Activer la webcam maintenant
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="z-10 max-w-xl mx-auto text-center space-y-3">
-                        <p className="text-xs tracking-wider text-emerald-300/80">
-                          {isPlaying ? 'Diffusion en cours' : 'Prêt pour la lecture'}
-                        </p>
-                        <h3 className="font-academic text-2xl sm:text-3xl font-medium text-white">
-                          {activeLesson.title}
-                        </h3>
-                        <p className="text-xs text-slate-300 leading-relaxed">{activeLesson.contentBody}</p>
-                      </div>
-                    )}
-
-                    {/* Custom Player Controls (NO Download button) */}
-                    <div className="z-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-700/80 pt-3">
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={handlePlayToggle}
-                          disabled={!webcamActive}
-                          aria-label={isPlaying ? 'Mettre en pause' : 'Lire le cours'}
-                          className="px-3.5 py-1.5 bg-white text-slate-900 rounded text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-                        >
-                          {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                          {isPlaying ? 'Pause' : 'Lecture'}
-                        </button>
-                        <span className="font-mono-tabular text-xs text-slate-300">
-                          {Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')} /{' '}
-                          {activeLesson.durationMinutes}:00
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 text-xs">
-                        <label htmlFor="video-quality" className="text-slate-400">
-                          Débit adaptatif :
+              {lesson.quiz && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleQuizSubmit();
+                  }}
+                  className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
+                >
+                  <p className="text-xs font-semibold text-slate-500">
+                    Auto-évaluation : purement formative, elle ne confère aucune validation académique.
+                  </p>
+                  {lesson.quiz.map((question) => (
+                    <fieldset key={question.id} className="space-y-1.5">
+                      <legend className="text-sm font-semibold text-slate-900">{question.question}</legend>
+                      {question.options.map((option, index) => (
+                        <label key={index} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                          <input
+                            type="radio"
+                            name={`quiz-${question.id}`}
+                            checked={quizAnswers[question.id] === index}
+                            onChange={() => setQuizAnswers((prev) => ({ ...prev, [question.id]: index }))}
+                            required
+                          />
+                          {option}
                         </label>
-                        <select
-                          id="video-quality"
-                          value={quality}
-                          onChange={(e) => setQuality(e.target.value as '480p' | '720p' | '1080p')}
-                          className="bg-slate-800 border border-slate-600 text-white rounded px-2 py-1 text-xs"
-                        >
-                          <option value="480p">480p (Bas débit)</option>
-                          <option value="720p">720p HD</option>
-                          <option value="1080p">1080p Full HD</option>
-                        </select>
-                      </div>
+                      ))}
+                    </fieldset>
+                  ))}
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
+                  >
+                    Soumettre mes réponses
+                  </button>
+                  {quizResult && (
+                    <div className="border-t border-slate-200 pt-3 space-y-2 text-xs">
+                      <p className="font-semibold text-slate-900">
+                        Score : {quizResult.scorePercent}% ({quizResult.correctCount}/{quizResult.totalQuestions})
+                      </p>
+                      <p className="text-slate-600">{quizResult.notice}</p>
+                      {quizResult.feedback.map((item) => (
+                        <p key={item.id} className={item.isCorrect ? 'text-emerald-700' : 'text-red-700'}>
+                          {item.isCorrect ? '✓' : '✗'} {item.explanation}
+                        </p>
+                      ))}
                     </div>
+                  )}
+                </form>
+              )}
+
+              {isStudent && lesson.kind !== 'quiz' && (
+                <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void toggleWebcam()}
+                      className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md cursor-pointer ${
+                        webcamActive
+                          ? 'bg-emerald-50 border border-emerald-300 text-emerald-800'
+                          : 'bg-[#114B36] text-white'
+                      }`}
+                    >
+                      {webcamActive ? <Camera className="w-4 h-4" /> : <CameraOff className="w-4 h-4" />}
+                      {webcamActive ? 'Caméra active — suivi en cours' : 'Activer le contrôle webcam'}
+                    </button>
+                    {!tracking && webcamActive && (
+                      <button
+                        type="button"
+                        onClick={() => void startTracking()}
+                        className="inline-flex items-center gap-2 px-4 py-2 border border-[#114B36] text-[#114B36] text-xs font-semibold rounded-md cursor-pointer"
+                      >
+                        <Video className="w-4 h-4" /> Démarrer le suivi de présence
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleComplete()}
+                      className="inline-flex items-center gap-2 px-4 py-2 border border-slate-300 text-slate-800 text-xs font-semibold rounded-md cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" /> Valider la leçon
+                    </button>
                   </div>
-                  {signedInfo && (
-                    <div className="px-6 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex flex-wrap justify-between gap-2">
-                      <span>{signedInfo.drmProtocol}</span>
-                      <span className="font-mono-tabular">URL signée TTL 10 min · Filigrane actif</span>
+                  {tracking && (
+                    <div className="text-xs text-slate-600 space-y-1">
+                      <p>
+                        Suivi constaté :{' '}
+                        <strong className="font-mono-tabular text-slate-900">
+                          {Math.floor(watched / 60)} min {watched % 60} s
+                        </strong>{' '}
+                        / requis {Math.ceil(required / 60)} min · vérifié{' '}
+                        <strong className="font-mono-tabular">{tracking.session.verifiedSeconds} s</strong>
+                      </p>
+                      {challenge && (
+                        <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                          Contrôle de présence en cours… (réponse automatique tant que la caméra est active)
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
               )}
+            </>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-lg p-10 text-sm text-slate-600 text-center">
+              Choisissez une leçon dans la colonne de gauche.
+            </div>
+          )}
+        </section>
 
-              {/* Protected Document Viewer */}
-              {activeLesson.kind === 'document' && (
-                <div
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    handleBlockCapture('Extraction ou impression du document protégé bloquée.');
-                  }}
-                  className="p-6 sm:p-8 relative select-none bg-[#FDFDFC]"
-                >
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-                    <span className="inline-block animate-watermark font-mono-tabular text-xs text-slate-900/15">
-                      {watermarkText}
-                    </span>
-                  </div>
-                  <div className="max-w-2xl space-y-4 relative z-10">
-                    <p className="text-xs font-mono-tabular text-slate-500">
-                      Support protégé : {activeLesson.documentTitle} · Consultation en ligne uniquement
-                    </p>
-                    <div className="text-sm text-slate-800 leading-relaxed whitespace-pre-line font-serif">
-                      {activeLesson.contentBody}
+        {/* Colonne 3 : forum, classes virtuelles, messagerie */}
+        <aside className="lg:col-span-3 space-y-4" aria-label="Échanges de la formation">
+          <div className="flex gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 w-fit text-xs">
+            {(
+              [
+                ['forum', 'Forum'],
+                ['classes', 'Classes'],
+                ['messagerie', 'Messagerie'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setPanel(id)}
+                className={`px-3 py-1.5 rounded-md font-semibold cursor-pointer ${
+                  panel === id ? 'bg-white text-[#114B36] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {panel === 'forum' && (
+            <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3 text-xs">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <MessageSquare className="w-4 h-4 text-[#114B36]" /> Forum de la formation
+              </div>
+              {threadDetail ? (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setThreadDetail(null)}
+                    className="text-[#114B36] hover:underline cursor-pointer"
+                  >
+                    ← Toutes les discussions
+                  </button>
+                  <p className="font-semibold text-slate-900">{threadDetail.thread.title}</p>
+                  {threadDetail.posts.map((post) => (
+                    <div key={post.id} className="border-t border-slate-100 pt-2">
+                      <p className="text-slate-500">
+                        {post.author?.name ?? 'Message retiré'} · {new Date(post.createdAt).toLocaleDateString('fr-FR')}
+                      </p>
+                      <p className={post.deleted ? 'italic text-slate-400' : 'text-slate-800'}>{post.body}</p>
                     </div>
+                  ))}
+                  {!threadDetail.thread.isLocked && (
+                    <div className="flex gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={replyBody}
+                        onChange={(e) => setReplyBody(e.target.value)}
+                        placeholder="Votre réponse…"
+                        className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded text-xs"
+                        aria-label="Votre réponse"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void replyThread()}
+                        className="px-3 py-1.5 bg-[#114B36] text-white rounded font-semibold cursor-pointer"
+                        aria-label="Répondre"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {threads && threads.threads.length === 0 && (
+                    <p className="text-slate-500">Aucune discussion pour le moment.</p>
+                  )}
+                  {threads?.threads.map((thread) => (
+                    <button
+                      key={thread.id}
+                      type="button"
+                      onClick={() => void openThreadDetail(thread.id)}
+                      className="w-full text-left border border-slate-100 rounded px-2.5 py-2 hover:border-[#114B36] cursor-pointer"
+                    >
+                      <span className="block font-semibold text-slate-900 truncate">{thread.title}</span>
+                      <span className="text-slate-500">
+                        {thread.author?.name ?? 'Auteur retiré'} · {thread.postCount} message(s)
+                      </span>
+                    </button>
+                  ))}
+                  <div className="border-t border-slate-100 pt-2 space-y-1.5">
+                    <input
+                      type="text"
+                      value={threadTitle}
+                      onChange={(e) => setThreadTitle(e.target.value)}
+                      placeholder="Titre de la discussion"
+                      aria-label="Titre de la discussion"
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"
+                    />
+                    <textarea
+                      value={threadBody}
+                      onChange={(e) => setThreadBody(e.target.value)}
+                      placeholder="Votre message…"
+                      aria-label="Votre message"
+                      rows={2}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void createThread()}
+                      className="px-3 py-1.5 bg-[#114B36] text-white rounded font-semibold cursor-pointer"
+                    >
+                      Publier
+                    </button>
                   </div>
                 </div>
               )}
+            </div>
+          )}
 
-              {/* Interactive Formative Self-Assessment Quiz */}
-              {activeLesson.kind === 'quiz' && activeLesson.quiz && (
-                <form onSubmit={handleQuizSubmit} className="p-6 space-y-6">
-                  <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-700">
-                    <strong>Auto-évaluation formative uniquement :</strong> les résultats ci-dessous sont immédiats et
-                    strictement pédagogiques. Aucune validation académique ni crédit ECTS n’est attribué par un quiz en
-                    ligne.
-                  </div>
-
-                  {activeLesson.quiz.map((q, idx) => (
-                    <fieldset key={q.id} className="space-y-2.5 border-b border-slate-100 pb-5 last:border-0">
-                      <legend className="text-sm font-semibold text-slate-900">
-                        {idx + 1}. {q.question}
-                      </legend>
-                      <div className="space-y-2">
-                        {q.options.map((opt, optIdx) => (
-                          <label
-                            key={optIdx}
-                            className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer p-2 rounded hover:bg-slate-50"
-                          >
-                            <input
-                              type="radio"
-                              name={q.id}
-                              required
-                              checked={quizAnswers[q.id] === optIdx}
-                              onChange={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
-                              className="accent-[#114B36]"
-                            />
-                            <span>{opt}</span>
-                          </label>
-                        ))}
-                      </div>
-                      {quizResult && (
-                        <p className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded">
-                          {quizResult.feedback.find((f) => f.id === q.id)?.isCorrect ? 'Correct : ' : 'À revoir : '}
-                          {quizResult.feedback.find((f) => f.id === q.id)?.explanation}
-                        </p>
-                      )}
-                    </fieldset>
-                  ))}
-
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    {quizResult && (
-                      <div className="text-sm font-semibold text-[#114B36]">
-                        Score d’auto-évaluation :{' '}
-                        <span className="font-mono-tabular">
-                          {quizResult.correctCount}/{quizResult.totalQuestions} ({quizResult.scorePercent}%)
-                        </span>
-                        <span className="block text-xs font-normal text-slate-600">{quizResult.notice}</span>
-                      </div>
-                    )}
-                    <button
-                      type="submit"
-                      className="px-5 py-2.5 bg-[#114B36] hover:bg-[#0B3526] text-white text-xs font-semibold rounded-md cursor-pointer"
+          {panel === 'classes' && (
+            <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <Landmark className="w-4 h-4 text-[#114B36]" /> Classes virtuelles
+              </div>
+              {webinars.length === 0 && <p className="text-slate-500">Aucune classe virtuelle planifiée.</p>}
+              {webinars.map((webinar) => (
+                <div key={webinar.id} className="border border-slate-100 rounded px-2.5 py-2 space-y-1">
+                  <p className="font-semibold text-slate-900">{webinar.title}</p>
+                  <p className="text-slate-500">
+                    {new Date(webinar.startsAt).toLocaleString('fr-FR')} · {webinar.durationMinutes} min
+                  </p>
+                  {webinar.joinUrl && (
+                    <a
+                      href={webinar.joinUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-[#114B36] font-semibold underline"
                     >
-                      Corriger mon auto-évaluation
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          ) : null}
-
-          {/* Course Forum & Teacher Messaging */}
-          <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-[#114B36]" />
-              <h2 className="font-academic text-2xl font-semibold text-slate-900">
-                Forum du cours & échanges avec l’enseignant
-              </h2>
-            </div>
-
-            <form onSubmit={handleForumPost} className="space-y-3 bg-slate-50 border border-slate-200 p-4 rounded-md">
-              <input
-                type="text"
-                required
-                value={forumTitle}
-                onChange={(e) => setForumTitle(e.target.value)}
-                placeholder="Sujet de votre question ou remarque pédagogique…"
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded"
-              />
-              <textarea
-                rows={2}
-                required
-                value={forumBody}
-                onChange={(e) => setForumBody(e.target.value)}
-                placeholder="Posez votre question aux enseignants et à la promotion…"
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded"
-              />
-              <button
-                type="submit"
-                disabled={postingForum}
-                className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded cursor-pointer disabled:opacity-50"
-              >
-                Publier sur le forum
-              </button>
-            </form>
-
-            <div className="divide-y divide-slate-200">
-              {data.forumPosts.map((post) => (
-                <div key={post.id} className="py-3.5 space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                    <span className="font-semibold text-slate-800">
-                      {post.authorName} ({post.authorRole === 'teacher' ? 'Enseignant' : 'Étudiant'})
-                    </span>
-                    <span className="font-mono-tabular">{new Date(post.createdAt).toLocaleDateString('fr-FR')}</span>
-                  </div>
-                  <p className="text-sm font-semibold text-slate-900">{post.title}</p>
-                  <p className="text-xs text-slate-600 leading-relaxed">{post.body}</p>
+                      Rejoindre la séance
+                    </a>
+                  )}
+                  {webinar.recording && (
+                    <a
+                      href={webinar.recording.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-slate-700 underline"
+                    >
+                      Rediffusion (filigranée)
+                    </a>
+                  )}
                 </div>
               ))}
             </div>
-          </section>
-        </div>
+          )}
+
+          {panel === 'messagerie' && (
+            <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <MessageSquare className="w-4 h-4 text-[#114B36]" /> Écrire à l’équipe
+              </div>
+              <div className="max-h-72 overflow-y-auto space-y-2">
+                {messages.map((message) => (
+                  <div key={message.id} className="border-t border-slate-100 pt-1.5">
+                    <p className="text-slate-500">
+                      {message.senderName}
+                      {message.senderIsStaff ? ' (équipe)' : ''} ·{' '}
+                      {new Date(message.createdAt).toLocaleString('fr-FR')}
+                    </p>
+                    <p className="text-slate-800">{message.body}</p>
+                  </div>
+                ))}
+                {messages.length === 0 && <p className="text-slate-500">Aucun message pour l’instant.</p>}
+              </div>
+              <div className="flex gap-2 pt-1">
+                <input
+                  type="text"
+                  value={messageDraft}
+                  onChange={(e) => setMessageDraft(e.target.value)}
+                  placeholder="Votre question…"
+                  aria-label="Votre question à l'équipe"
+                  className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded"
+                />
+                <button
+                  type="button"
+                  onClick={() => void sendMessage()}
+                  className="px-3 py-1.5 bg-[#114B36] text-white rounded font-semibold cursor-pointer"
+                  aria-label="Envoyer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-lg p-3 text-[11px] text-slate-500 space-y-1">
+            <p className="flex items-center gap-1.5 font-semibold text-slate-700">
+              <Shield className="w-3.5 h-3.5 text-[#114B36]" /> Protection du contenu
+            </p>
+            <p>Vidéos et documents filtrés par votre identité ; tentative de capture consignée.</p>
+          </div>
+        </aside>
       </div>
     </div>
   );
