@@ -7,6 +7,7 @@ import { TopBar } from './components/TopBar';
 import { CatalogView } from './components/CatalogView';
 import { VerifyCertificateView } from './components/VerifyCertificateView';
 import { AuthView } from './components/AuthView';
+import { ProgramDetailView } from './components/ProgramDetailView';
 import { useNavigate } from 'react-router';
 
 /** Connexion : après ouverture de session, chacun rejoint son écran selon son rôle. */
@@ -94,10 +95,7 @@ function Shell() {
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<CatalogView programs={programs} loading={loadingPrograms} />} />
-          <Route
-            path="/formations/:slug"
-            element={<PlaceholderPage title="Fiche de formation" />}
-          />
+          <Route path="/formations/:slug" element={<ProgramDetailView />} />
           <Route path="/verifier" element={<VerifyCertificateView />} />
           <Route
             path="/connexion"

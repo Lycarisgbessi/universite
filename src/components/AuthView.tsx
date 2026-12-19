@@ -205,7 +205,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     setTab('login');
     setStep('credentials');
     setEmail(demoEmail);
-    setPassword('');
+    setPassword('Valmont!Demo#2026');
   };
 
   return (
@@ -236,35 +236,35 @@ export function AuthView({ onSuccess }: AuthViewProps) {
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => fillDemo('aissatou.bah@valmont.edu')}
+              onClick={() => fillDemo('mariama.etudiante@exemple.gn')}
               className="px-3 py-2 text-left text-xs bg-white border border-slate-200 rounded hover:border-[#114B36] cursor-pointer"
             >
               <span className="font-semibold block text-slate-900">Étudiante admise (Conakry)</span>
-              <span className="text-slate-500 truncate block">aissatou.bah@valmont.edu</span>
+              <span className="text-slate-500 truncate block">mariama.etudiante@exemple.gn</span>
             </button>
             <button
               type="button"
-              onClick={() => fillDemo('mamadou.camara@valmont.edu')}
+              onClick={() => fillDemo('aminata.auditrice@exemple.gn')}
               className="px-3 py-2 text-left text-xs bg-white border border-slate-200 rounded hover:border-[#114B36] cursor-pointer"
             >
-              <span className="font-semibold block text-slate-900">Auditeur (Audit 14j)</span>
-              <span className="text-slate-500 truncate block">mamadou.camara@valmont.edu</span>
+              <span className="font-semibold block text-slate-900">Auditrice (Atelier comptable)</span>
+              <span className="text-slate-500 truncate block">aminata.auditrice@exemple.gn</span>
             </button>
             <button
               type="button"
-              onClick={() => fillDemo('prof.conde@valmont.edu')}
+              onClick={() => fillDemo('o.kaba@universite-valmont.edu')}
               className="px-3 py-2 text-left text-xs bg-white border border-slate-200 rounded hover:border-[#114B36] cursor-pointer"
             >
               <span className="font-semibold block text-slate-900">Enseignant</span>
-              <span className="text-slate-500 truncate block">prof.conde@valmont.edu</span>
+              <span className="text-slate-500 truncate block">o.kaba@universite-valmont.edu</span>
             </button>
             <button
               type="button"
-              onClick={() => fillDemo('admin@valmont.edu')}
+              onClick={() => fillDemo('admin@universite-valmont.edu')}
               className="px-3 py-2 text-left text-xs bg-white border border-slate-200 rounded hover:border-[#114B36] cursor-pointer"
             >
               <span className="font-semibold block text-slate-900">Administration</span>
-              <span className="text-slate-500 truncate block">admin@valmont.edu</span>
+              <span className="text-slate-500 truncate block">admin@universite-valmont.edu</span>
             </button>
           </div>
         </div>

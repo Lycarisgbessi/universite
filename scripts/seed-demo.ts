@@ -157,7 +157,7 @@ interface ProgramSeed {
   objectives: string[];
   prerequisites: string;
   schedule: string;
-  semesters: Array<{ title: string; courses: string[] }>;
+  semesters: Array<{ semester: string; focus: string; credits: number }>;
 }
 
 const PROGRAMS: ProgramSeed[] = [
@@ -181,10 +181,11 @@ const PROGRAMS: ProgramSeed[] = [
     schedule: 'Cours en ligne à votre rythme ; travaux pratiques le samedi au campus de Conakry.',
     semesters: [
       {
-        title: 'Semestre 1 — Fondamentaux',
-        courses: ['Mécanique des milieux continus', 'Mathématiques appliquées', 'Matériaux de construction'],
+        semester: 'Semestre 1',
+        focus: 'Mécanique des milieux continus · Mathématiques appliquées · Matériaux de construction',
+        credits: 30,
       },
-      { title: 'Semestre 2 — Structures', courses: ['Béton armé I', 'Géotechnique', 'Topographie'] },
+      { semester: 'Semestre 2', focus: 'Béton armé I · Géotechnique · Topographie', credits: 30 },
     ],
   },
   {
@@ -206,8 +207,8 @@ const PROGRAMS: ProgramSeed[] = [
     prerequisites: 'Baccalauréat toutes séries ; bon niveau d’expression écrite.',
     schedule: 'En ligne en soirée, deux classes virtuelles par mois.',
     semesters: [
-      { title: 'Semestre 1 — Bases', courses: ['Comptabilité générale', 'Microéconomie', 'Droit des affaires'] },
-      { title: 'Semestre 2 — Pilotage', courses: ['Comptabilité analytique', 'Gestion de projets', 'Entrepreneuriat'] },
+      { semester: 'Semestre 1', focus: 'Comptabilité générale · Microéconomie · Droit des affaires', credits: 30 },
+      { semester: 'Semestre 2', focus: 'Comptabilité analytique · Gestion de projets · Entrepreneuriat', credits: 30 },
     ],
   },
   {
@@ -287,12 +288,7 @@ for (const seed of PROGRAMS) {
       seed.auditEligible,
       seed.summary,
       JSON.stringify(seed.objectives),
-      JSON.stringify(
-        seed.semesters.map((semester) => ({
-          title: semester.title,
-          courses: semester.courses.map((course) => ({ title: course })),
-        })),
-      ),
+      JSON.stringify(seed.semesters),
       JSON.stringify(
         cursus
           ? [

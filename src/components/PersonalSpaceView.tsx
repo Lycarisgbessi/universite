@@ -219,9 +219,8 @@ export function PersonalSpaceView({
                               onOpenCheckout({
                                 programId: enr.programId,
                                 programTitle: enr.programTitle,
-                                programType: 'ponctuelle',
                                 purpose: 'ponctuelle',
-                                amountXof: enr.priceXof,
+                                amountGnf: enr.priceXof,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -252,9 +251,8 @@ export function PersonalSpaceView({
                               onOpenCheckout({
                                 programId: enr.programId,
                                 programTitle: enr.programTitle,
-                                programType: 'cursus',
                                 purpose: 'registration_fee',
-                                amountXof: matchingAdm.registrationFeeXof,
+                                amountGnf: matchingAdm.registrationFeeXof,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -269,9 +267,9 @@ export function PersonalSpaceView({
                               onOpenCheckout({
                                 programId: enr.programId,
                                 programTitle: enr.programTitle,
-                                programType: 'cursus',
                                 purpose: 'tuition',
-                                amountXof: enr.priceXof,
+                                installmentsAllowed: true,
+                                amountGnf: enr.priceXof,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -379,9 +377,8 @@ export function PersonalSpaceView({
                             onOpenCheckout({
                               programId: adm.programId,
                               programTitle: adm.programTitle,
-                              programType: 'cursus',
                               purpose: 'registration_fee',
-                              amountXof: adm.registrationFeeXof,
+                              amountGnf: adm.registrationFeeXof,
                               defaultPhone: overview.user.phone,
                             })
                           }
@@ -405,9 +402,9 @@ export function PersonalSpaceView({
                               onOpenCheckout({
                                 programId: adm.programId,
                                 programTitle: adm.programTitle,
-                                programType: 'cursus',
                                 purpose: 'tuition',
-                                amountXof: adm.priceXof,
+                                installmentsAllowed: true,
+                                amountGnf: adm.priceXof,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -461,10 +458,10 @@ export function PersonalSpaceView({
                               onOpenCheckout({
                                 programId: e.programId,
                                 programTitle: `${e.programTitle} (${inst.label})`,
-                                programType: e.programType,
-                                purpose: 'installment_pay',
-                                amountXof: inst.amountXof,
+                                purpose: 'installment',
+                                amountGnf: inst.amountXof,
                                 installmentId: inst.id,
+                                installmentsAllowed: false,
                                 defaultPhone: overview.user.phone,
                               })
                             }
