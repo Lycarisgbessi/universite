@@ -1,18 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Calendar, CheckCircle2, CreditCard, FileText, Laptop, Lock, Play, Shield } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { apiRequest } from '../lib/api';
-import { formatCurrencyXof, formatPaymentMethodLabel } from '../lib/academicRules';
-import type { PersonalOverview } from '../types';
-import type { CheckoutContext } from './CheckoutModal';
+import { useSession } from '../lib/session';
+import { formatCurrencyGnf, formatPaymentMethodLabel } from '../../shared/academicRules.ts';
+import type { AdmissionDto } from '../../shared/api/admissions.ts';
+import type { CertificateDto } from '../../shared/api/exams.ts';
+import type { EnrollmentDto, InstallmentDto } from '../../shared/api/enrollments.ts';
+import type { OrderDto, PaymentDto } from '../../shared/api/payments.ts';
+import type { PaymentMethod } from '../../shared/payments.ts';
+import type { ProgramDto } from '../../shared/api/programs.ts';
+import { CheckoutModal, type CheckoutContext } from './CheckoutModal';
 
-interface PersonalSpaceViewProps {
-  overview: PersonalOverview | null;
-  loading: boolean;
-  onRefresh: () => Promise<void>;
-  onOpenLms: (programId: number) => void;
-  onOpenCheckout: (ctx: CheckoutContext) => void;
-  onVerifyCertificate: (certNumber: string) => void;
-  onNavigateToAdmission: (programId: number) => void;
+/** Vue d'ensemble telle que le serveur la livre, mise en forme pour l'affichage. */
+interface DisplayOverview {
+  user: { firstName: string; lastName: string; email: string; phone: string; academicStatus: string };
+  admissions: Array<{
+    id: number;
+    programId: number;
+    programCode: string;
+    programTitle: string;
+    status: string;
+    createdAt: string;
+    documents: Array<{ type: string; filename: string }>;
+    reviewerComment: string | null;
+    registrationFeePaid: boolean;
+    registrationFeeGnf: number;
+    priceGnf: number;
+  }>;
+  enrollments: Array<{
+    id: number;
+    programId: number;
+    programCode: string;
+    programTitle: string;
+    programType: string;
+    track: 'audit' | 'certified';
+    status: string;
+    progressPercent: number;
+    webcamAttendancePercent: number;
+    minAttendancePercent: number;
+    auditInfo: { isExpired: boolean; daysRemaining: number } | null;
+    priceGnf: number;
+    registrationFeeGnf: number;
+    installments: Array<{ id: number; label: string; dueDate: string; amountGnf: number; status: string; paid: boolean }>;
+  }>;
+  payments: Array<{ id: number; receiptNumber: string; createdAt: string; programTitle: string; method: string; amountGnf: number }>;
+  examRegistrations: Array<{
+    id: number;
+    examTitle: string;
+    programTitle: string;
+    sessionDate: string;
+    locationCampus: string;
+    roomNumber: string;
+    supervisorName: string;
+    scoreOutOf20: number | null;
+    validatedByAdmin: boolean;
+  }>;
+  certificates: Array<{ certificateNumber: string; issuedAt: string; programTitle: string; mention: string | null; attendanceRate: number; totalHours: number; status: string }>;
 }
 
 interface SessionItem {
@@ -24,18 +68,146 @@ interface SessionItem {
   isCurrent: boolean;
 }
 
-export function PersonalSpaceView({
-  overview,
-  loading,
-  onRefresh,
-  onOpenLms,
-  onOpenCheckout,
-  onVerifyCertificate,
-  onNavigateToAdmission,
-}: PersonalSpaceViewProps) {
+export function PersonalSpaceView() {
+  const navigate = useNavigate();
+  const session = useSession();
+  const [overview, setOverview] = useState<DisplayOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [checkout, setCheckout] = useState<CheckoutContext | null>(null);
   const [activeTab, setActiveTab] = useState<'courses' | 'admissions' | 'payments' | 'exams' | 'sessions'>('courses');
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  const pricesRef = useRef(new Map<number, ProgramDto>());
+
+  const loadOverview = useCallback(async (): Promise<void> => {
+    setLoading(true);
+    try {
+      const [real, priceRes] = await Promise.all([
+        apiRequest<{
+          user: DisplayOverview['user'];
+          admissions: AdmissionDto[];
+          enrollments: EnrollmentDto[];
+          payments: PaymentDto[];
+        }>('/api/me/overview'),
+        apiRequest<{ programs: ProgramDto[] }>('/api/programs?limit=200').catch(() => ({ programs: [] })),
+      ]);
+      for (const p of priceRes.programs) pricesRef.current.set(p.id, p);
+      const price = (programId: number, field: 'priceGnf' | 'registrationFeeGnf'): number =>
+        pricesRef.current.get(programId)?.[field] ?? 0;
+      const certificates = await apiRequest<{ certificates: CertificateDto[] }>('/api/me/certificates').catch(
+        () => ({ certificates: [] as CertificateDto[] }),
+      );
+      const examRegistrations = await apiRequest<{
+        registrations: Array<{
+          id: number;
+          status: string;
+          exam: { title: string; sessionAt: string; locationCampus?: string; roomNumber?: string; supervisorName?: string };
+          program: { title: string };
+          scoreOver20: number | null;
+        }>;
+      }>('/api/me/exam-registrations').catch(() => ({ registrations: [] }));
+
+      setOverview({
+        user: real.user,
+        admissions: real.admissions.map((adm: AdmissionDto) => ({
+          id: adm.id,
+          programId: adm.programId,
+          programCode: adm.programCode,
+          programTitle: adm.programTitle,
+          status: adm.status,
+          createdAt: adm.createdAt,
+          documents: adm.documents.map((d) => ({ type: d.docType, filename: d.fileName })),
+          reviewerComment: adm.reviewerComment,
+          registrationFeePaid: adm.registrationFeePaid,
+          registrationFeeGnf: adm.registrationFeeGnf,
+          priceGnf: price(adm.programId, 'priceGnf'),
+        })),
+        enrollments: real.enrollments.map((enr: EnrollmentDto) => ({
+          id: enr.id,
+          programId: enr.programId,
+          programCode: enr.programCode,
+          programTitle: enr.programTitle,
+          programType: enr.programType,
+          track: enr.track,
+          status: enr.status === 'audit_expired' ? 'expired' : enr.status,
+          progressPercent: enr.progressPercent,
+          webcamAttendancePercent: enr.attendancePercent,
+          minAttendancePercent: enr.minAttendancePercent,
+          auditInfo: enr.audit ? { isExpired: enr.audit.isExpired, daysRemaining: enr.audit.daysRemaining } : null,
+          priceGnf: price(enr.programId, 'priceGnf'),
+          registrationFeeGnf: price(enr.programId, 'registrationFeeGnf'),
+          installments: enr.installments.map((inst: InstallmentDto) => ({
+            id: inst.id,
+            label: inst.label,
+            dueDate: inst.dueAt,
+            amountGnf: inst.amountGnf,
+            status: inst.status,
+            paid: inst.status === 'paid',
+          })),
+        })),
+        payments: real.payments.map((pay: PaymentDto) => ({
+          id: pay.id,
+          receiptNumber: pay.receiptNumber,
+          createdAt: pay.receivedAt,
+          programTitle: pay.programTitle,
+          method: pay.method,
+          amountGnf: pay.amountGnf,
+        })),
+        examRegistrations: examRegistrations.registrations
+          .filter((reg) => reg.status !== 'cancelled')
+          .map((reg) => ({
+            id: reg.id,
+            examTitle: reg.exam.title,
+            programTitle: reg.program.title,
+            sessionDate: new Date(reg.exam.sessionAt).toLocaleDateString('fr-FR', {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            }),
+            locationCampus: reg.exam.locationCampus ?? 'Campus de Conakry',
+            roomNumber: reg.exam.roomNumber ?? '',
+            supervisorName: reg.exam.supervisorName ?? '',
+            scoreOutOf20: reg.scoreOver20,
+            validatedByAdmin: reg.status === 'validated',
+          })),
+        certificates: certificates.certificates
+          .filter((cert) => cert.status === 'valid')
+          .map((cert) => ({
+            certificateNumber: cert.certificateNumber,
+            issuedAt: cert.issuedAt,
+            programTitle: cert.program.title,
+            mention: cert.mention,
+            attendanceRate: cert.attendanceRate,
+            totalHours: cert.totalHours,
+            status: cert.status,
+          })),
+      });
+    } catch {
+      setOverview(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [session.user]);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const openCheckout = (ctx: CheckoutContext): void => setCheckout(ctx);
+
+  const handleConfirmPayment = async (payload: {
+    programId: number;
+    purpose: CheckoutContext['purpose'];
+    method: 'virement' | 'carte_bancaire';
+    payerAccount?: string;
+    paymentPlan: 'full' | 'installments';
+    installmentId?: number;
+  }): Promise<{ order: OrderDto }> =>
+    apiRequest<{ order: OrderDto; reused: boolean }>('/api/me/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
 
   const loadSessions = async () => {
     try {
@@ -61,11 +233,11 @@ export function PersonalSpaceView({
   const handleIssueAttendanceAttestation = async (programId: number) => {
     setActionMsg(null);
     try {
-      const res = await apiRequest<{ certificateNumber: string }>('/api/certificates/issue-attendance', {
+      const res = await apiRequest<{ certificateNumber: string }>('/api/me/attestations', {
         method: 'POST',
         body: JSON.stringify({ programId }),
       });
-      await onRefresh();
+      await loadOverview();
       setActionMsg(`Attestation d’assiduité générée : ${res.certificateNumber}`);
       setActiveTab('exams');
     } catch (err) {
@@ -216,11 +388,11 @@ export function PersonalSpaceView({
                           <button
                             type="button"
                             onClick={() =>
-                              onOpenCheckout({
+                              openCheckout({
                                 programId: enr.programId,
                                 programTitle: enr.programTitle,
                                 purpose: 'ponctuelle',
-                                amountGnf: enr.priceXof,
+                                amountGnf: enr.priceGnf,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -231,7 +403,10 @@ export function PersonalSpaceView({
                         ) : !matchingAdm ? (
                           <button
                             type="button"
-                            onClick={() => onNavigateToAdmission(enr.programId)}
+                            onClick={() => {
+                              const target = pricesRef.current.get(enr.programId);
+                              if (target) navigate(`/formations/${target.slug}`);
+                            }}
                             className="px-3 py-1.5 bg-[#114B36] text-white font-semibold rounded cursor-pointer shrink-0"
                           >
                             Déposer un dossier d’admission
@@ -248,11 +423,11 @@ export function PersonalSpaceView({
                           <button
                             type="button"
                             onClick={() =>
-                              onOpenCheckout({
+                              openCheckout({
                                 programId: enr.programId,
                                 programTitle: enr.programTitle,
                                 purpose: 'registration_fee',
-                                amountGnf: matchingAdm.registrationFeeXof,
+                                amountGnf: matchingAdm.registrationFeeGnf,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -264,12 +439,12 @@ export function PersonalSpaceView({
                           <button
                             type="button"
                             onClick={() =>
-                              onOpenCheckout({
+                              openCheckout({
                                 programId: enr.programId,
                                 programTitle: enr.programTitle,
                                 purpose: 'tuition',
                                 installmentsAllowed: true,
-                                amountGnf: enr.priceXof,
+                                amountGnf: enr.priceGnf,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -301,7 +476,7 @@ export function PersonalSpaceView({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => onOpenLms(enr.programId)}
+                      onClick={() => navigate(`/salle/${enr.programId}`)}
                       className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#114B36] hover:bg-[#0B3526] text-white text-xs font-semibold rounded-md cursor-pointer"
                     >
                       <Play className="w-4 h-4" />
@@ -374,17 +549,17 @@ export function PersonalSpaceView({
                         <button
                           type="button"
                           onClick={() =>
-                            onOpenCheckout({
+                            openCheckout({
                               programId: adm.programId,
                               programTitle: adm.programTitle,
                               purpose: 'registration_fee',
-                              amountGnf: adm.registrationFeeXof,
+                              amountGnf: adm.registrationFeeGnf,
                               defaultPhone: overview.user.phone,
                             })
                           }
                           className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
                         >
-                          Régler les frais d’inscription annuels ({formatCurrencyXof(adm.registrationFeeXof)})
+                          Régler les frais d’inscription annuels ({formatCurrencyGnf(adm.registrationFeeGnf)})
                         </button>
                         <span className="text-xs text-slate-500">
                           Étape suivante : règlement des frais de cursus dès confirmation de l’inscription annuelle.
@@ -399,12 +574,12 @@ export function PersonalSpaceView({
                           <button
                             type="button"
                             onClick={() =>
-                              onOpenCheckout({
+                              openCheckout({
                                 programId: adm.programId,
                                 programTitle: adm.programTitle,
                                 purpose: 'tuition',
                                 installmentsAllowed: true,
-                                amountGnf: adm.priceXof,
+                                amountGnf: adm.priceGnf,
                                 defaultPhone: overview.user.phone,
                               })
                             }
@@ -447,7 +622,7 @@ export function PersonalSpaceView({
                       </div>
                       <div className="flex items-center gap-4">
                         <span className="font-mono-tabular font-semibold text-slate-900">
-                          {formatCurrencyXof(inst.amountXof)}
+                          {formatCurrencyGnf(inst.amountGnf)}
                         </span>
                         {inst.status === 'paid' ? (
                           <span className="text-xs font-semibold text-emerald-700">Payée</span>
@@ -455,11 +630,11 @@ export function PersonalSpaceView({
                           <button
                             type="button"
                             onClick={() =>
-                              onOpenCheckout({
+                              openCheckout({
                                 programId: e.programId,
                                 programTitle: `${e.programTitle} (${inst.label})`,
                                 purpose: 'installment',
-                                amountGnf: inst.amountXof,
+                                amountGnf: inst.amountGnf,
                                 installmentId: inst.id,
                                 installmentsAllowed: false,
                                 defaultPhone: overview.user.phone,
@@ -509,9 +684,9 @@ export function PersonalSpaceView({
                         {new Date(p.createdAt).toLocaleDateString('fr-FR')}
                       </td>
                       <td className="py-3 px-6">{p.programTitle}</td>
-                      <td className="py-3 px-6">{formatPaymentMethodLabel(p.method)}</td>
+                      <td className="py-3 px-6">{formatPaymentMethodLabel(p.method as PaymentMethod)}</td>
                       <td className="py-3 px-6 font-mono-tabular font-semibold text-right text-slate-900">
-                        {formatCurrencyXof(p.amountXof)}
+                        {formatCurrencyGnf(p.amountGnf)}
                       </td>
                     </tr>
                   ))}
@@ -584,7 +759,7 @@ export function PersonalSpaceView({
                   </p>
                   <button
                     type="button"
-                    onClick={() => onVerifyCertificate(cert.certificateNumber)}
+                    onClick={() => navigate(`/verifier?code=${cert.certificateNumber}`)}
                     className="mt-1 text-xs font-semibold text-[#114B36] hover:underline cursor-pointer"
                   >
                     Ouvrir le certificat & QR Code vérifiable
@@ -635,6 +810,17 @@ export function PersonalSpaceView({
             ))}
           </div>
         </div>
+      )}
+
+      {checkout && (
+        <CheckoutModal
+          context={checkout}
+          onClose={() => {
+            setCheckout(null);
+            void loadOverview();
+          }}
+          onConfirmPayment={handleConfirmPayment}
+        />
       )}
     </div>
   );

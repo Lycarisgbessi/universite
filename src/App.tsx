@@ -8,6 +8,7 @@ import { CatalogView } from './components/CatalogView';
 import { VerifyCertificateView } from './components/VerifyCertificateView';
 import { AuthView } from './components/AuthView';
 import { ProgramDetailView } from './components/ProgramDetailView';
+import { PersonalSpaceView } from './components/PersonalSpaceView';
 import { useNavigate } from 'react-router';
 
 /** Connexion : après ouverture de session, chacun rejoint son écran selon son rôle. */
@@ -105,10 +106,7 @@ function Shell() {
               }} />
             }
           />
-          <Route
-            path="/espace-personnel"
-            element={<PlaceholderPage title="Mon espace personnel" />}
-          />
+          <Route path="/espace-personnel" element={<PersonalSpaceView />} />
           <Route path="/salle/:programId" element={<PlaceholderPage title="Salle de cours" />} />
           <Route path="/enseignant" element={<PlaceholderPage title="Portail enseignant" />} />
           <Route path="/administration" element={<PlaceholderPage title="Back-office" />} />
