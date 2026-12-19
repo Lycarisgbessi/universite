@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { KeyRound, MailCheck, ShieldAlert } from 'lucide-react';
-import { apiRequest, setAuthToken } from '../lib/api';
+import { apiRequest } from '../lib/api';
+import { useSession } from '../lib/session';
 import { validateInternationalPhone, validatePasswordPolicy } from '../lib/academicRules';
-import type { UserProfile } from '../types';
 
 interface AuthViewProps {
-  onSuccess: (user: UserProfile) => void;
+  onSuccess: () => void;
 }
 
 type AuthTab = 'login' | 'register' | 'forgot';
 
 export function AuthView({ onSuccess }: AuthViewProps) {
+  const { refresh } = useSession();
   const [tab, setTab] = useState<AuthTab>('login');
   const [step, setStep] = useState<'credentials' | 'otp' | 'reset_confirm'>('credentials');
 
@@ -46,19 +47,20 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     setLoading(true);
     try {
       const res = await apiRequest<{
-        requires2FA: boolean;
-        email: string;
         purpose: 'login_2fa' | 'register';
-        sandboxCodePreview?: string;
-        message: string;
+        demoOtpCode?: string;
       }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
-      setEmail(res.email);
+      setEmail(email);
       setOtpPurpose(res.purpose);
-      setSandboxPreview(res.sandboxCodePreview || null);
-      setInfoMsg(res.message);
+      setSandboxPreview(res.demoOtpCode || null);
+      setInfoMsg(
+        res.demoOtpCode
+          ? 'Mode démonstration : votre code de vérification est affiché ci-dessous.'
+          : 'Un code à usage unique vient de partir à votre adresse e-mail.',
+      );
       setStep('otp');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Échec de connexion.');
@@ -85,12 +87,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     }
     setLoading(true);
     try {
-      const res = await apiRequest<{
-        email: string;
-        purpose: 'register';
-        sandboxCodePreview?: string;
-        message: string;
-      }>('/api/auth/register', {
+      const res = await apiRequest<{ demoOtpCode?: string }>('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify({
           firstName,
@@ -102,10 +99,14 @@ export function AuthView({ onSuccess }: AuthViewProps) {
           consentWebcamRgpd: consentRgpd,
         }),
       });
-      setEmail(res.email);
+      setEmail(email);
       setOtpPurpose('register');
-      setSandboxPreview(res.sandboxCodePreview || null);
-      setInfoMsg(res.message);
+      setSandboxPreview(res.demoOtpCode || null);
+      setInfoMsg(
+        res.demoOtpCode
+          ? 'Mode démonstration : votre code d’activation est affiché ci-dessous.'
+          : 'Compte créé : un code d’activation part à votre adresse e-mail.',
+      );
       setStep('otp');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur lors de la création du compte.');
@@ -119,12 +120,14 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     resetMessages();
     setLoading(true);
     try {
-      const res = await apiRequest<{ token: string; user: UserProfile }>('/api/auth/verify-otp', {
+      await apiRequest('/api/auth/verify-otp', {
         method: 'POST',
         body: JSON.stringify({ email, code: otpCode.trim(), purpose: otpPurpose }),
       });
-      setAuthToken(res.token);
-      onSuccess(res.user);
+      // La session est ouverte par cookie : on la lit pour le profil et le jeton CSRF.
+      const user = await refresh();
+      if (!user) throw new Error('Session non ouverte : réessayez.');
+      onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Code invalide ou expiré.');
     } finally {
@@ -136,12 +139,12 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     resetMessages();
     setLoading(true);
     try {
-      const res = await apiRequest<{ sandboxCodePreview?: string; message: string }>('/api/auth/resend-otp', {
+      const res = await apiRequest<{ demoOtpCode?: string }>('/api/auth/resend-otp', {
         method: 'POST',
         body: JSON.stringify({ email, purpose: otpPurpose }),
       });
-      setSandboxPreview(res.sandboxCodePreview || null);
-      setInfoMsg(res.message);
+      setSandboxPreview(res.demoOtpCode || null);
+      setInfoMsg(res.demoOtpCode ? 'Nouveau code (démonstration) affiché ci-dessous.' : 'Nouveau code envoyé par e-mail.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Impossible de renvoyer un code.');
     } finally {
@@ -154,13 +157,13 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     resetMessages();
     setLoading(true);
     try {
-      const res = await apiRequest<{ sandboxCodePreview?: string; message: string }>('/api/auth/forgot-password', {
+      const res = await apiRequest<{ demoOtpCode?: string; message?: string }>('/api/auth/forgot-password', {
         method: 'POST',
         body: JSON.stringify({ email }),
       });
       setOtpPurpose('password_reset');
-      setSandboxPreview(res.sandboxCodePreview || null);
-      setInfoMsg(res.message);
+      setSandboxPreview(res.demoOtpCode || null);
+      setInfoMsg(res.message ?? 'Si un compte existe à cette adresse, un code de récupération y est parti.');
       setStep('reset_confirm');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur lors de la demande.');
@@ -202,7 +205,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     setTab('login');
     setStep('credentials');
     setEmail(demoEmail);
-    setPassword('Valmont!2026#Edu');
+    setPassword('');
   };
 
   return (

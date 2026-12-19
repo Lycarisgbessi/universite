@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Award, CheckCircle2, Printer, Search, ShieldAlert } from 'lucide-react';
 import { apiRequest } from '../lib/api';
-import type { CertificateRecord } from '../types';
+import type { CertificateVerificationDto } from '../../shared/api/exams.ts';
 
 interface VerifyCertificateViewProps {
   initialCode?: string;
@@ -11,9 +11,7 @@ interface VerifyCertificateViewProps {
 export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateViewProps) {
   const [codeInput, setCodeInput] = useState(initialCode);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<{ valid: boolean; certificate?: CertificateRecord; error?: string } | null>(
-    null
-  );
+  const [result, setResult] = useState<CertificateVerificationDto | { error: string } | null>(null);
   const [qrSvgUrl, setQrSvgUrl] = useState<string>('');
 
   const runVerification = async (targetCode: string) => {
@@ -22,11 +20,10 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
     setLoading(true);
     setResult(null);
     try {
-      const res = await apiRequest<{ valid: boolean; certificate: CertificateRecord }>(
-        `/api/verify/${encodeURIComponent(clean)}`
-      );
+      const res = await apiRequest<CertificateVerificationDto>(`/api/verify/${encodeURIComponent(clean)}`);
       setResult(res);
-      const verifyUrl = `${window.location.origin}/?verify=${encodeURIComponent(res.certificate.certificateNumber)}`;
+      const number = res.certificate?.certificateNumber ?? '';
+      const verifyUrl = `${window.location.origin}/verifier?code=${encodeURIComponent(number)}`;
       const dataUrl = await QRCode.toDataURL(verifyUrl, {
         width: 148,
         margin: 1,
@@ -35,8 +32,7 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
       setQrSvgUrl(dataUrl);
     } catch (err) {
       setResult({
-        valid: false,
-        error: err instanceof Error ? err.message : 'Certificat introuvable.',
+        error: err instanceof Error ? err.message : 'Aucun document ne correspond à ce code.',
       });
       setQrSvgUrl('');
     } finally {
@@ -117,17 +113,33 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
         </div>
       </form>
 
-      {result && !result.valid && (
+      {result && 'error' in result && (
         <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-6 flex items-start gap-3 text-red-900">
           <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold">Document non reconnu ou révoqué</p>
+            <p className="text-sm font-semibold">Document non reconnu</p>
             <p className="text-xs mt-1">{result.error}</p>
           </div>
         </div>
       )}
 
-      {result?.valid && result.certificate && (
+      {result && !('error' in result) && result.status !== 'valid' && (
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-6 flex items-start gap-3 text-red-900">
+          <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold">
+              {result.status === 'revoked' ? 'Document retiré : il n’est plus en vigueur' : 'Authenticité non confirmée'}
+            </p>
+            <p className="text-xs mt-1">
+              {result.status === 'revoked'
+                ? 'Ce document figure au registre mais a été retiré par l’administration : il ne certifie plus rien.'
+                : 'Le contenu enregistré ne vérifie plus contre la clé de signature de l’établissement. Contactez la scolarité.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {result && !('error' in result) && result.status === 'valid' && result.certificate && (
         <div className="space-y-6">
           <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 no-print">
             <div className="flex items-center gap-2.5 text-emerald-900">
@@ -167,17 +179,33 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
             </div>
 
             <div className="space-y-4">
-              <p className="text-sm text-slate-600">Il est officiellement attesté que</p>
-              <p className="font-academic text-3xl font-semibold text-[#114B36]">
-                {result.certificate.holderName}
-              </p>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                a satisfait aux exigences théoriques en ligne, au contrôle d’assiduité supervisé et à l’évaluation
-                présentielle du programme :
-              </p>
-              <p className="text-lg font-semibold text-slate-900">
-                {result.certificate.programTitle} ({result.certificate.programCode})
-              </p>
+              {result.certificate.holderName ? (
+                <>
+                  <p className="text-sm text-slate-600">Il est officiellement attesté que</p>
+                  <p className="font-academic text-3xl font-semibold text-[#114B36]">
+                    {result.certificate.holderName}
+                  </p>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    a satisfait aux exigences théoriques en ligne, au contrôle d’assiduité supervisé et à l’évaluation
+                    présentielle du programme :
+                  </p>
+                  <p className="text-lg font-semibold text-slate-900">
+                    {result.payload.program.title} ({result.payload.program.code})
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-slate-600">
+                    Le document n° <span className="font-mono-tabular font-semibold">{result.certificate.certificateNumber}</span>{' '}
+                    existe au registre, est authentique et en vigueur.
+                  </p>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Formation : <span className="font-semibold text-slate-900">{result.payload.program.title}</span>.
+                    Le nom de sa titulaire et ses résultats ne s’affichent qu’avec le code complet imprimé sur le
+                    document (numéro suivi du suffixe de vérification) : ce dernier protège les données personnelles.
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 py-5 border-y border-slate-200 text-sm">
@@ -218,8 +246,8 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
                   </span>
                 </p>
                 <p>
-                  Signature électronique HMAC-SHA256 :{' '}
-                  <span className="font-mono-tabular text-slate-700">{result.certificate.signatureHmac}</span>
+                  Signature électronique Ed25519 (base 64) :{' '}
+                  <span className="font-mono-tabular text-slate-700 break-all">{result.signature.slice(0, 43)}…</span>
                 </p>
               </div>
               {qrSvgUrl && (

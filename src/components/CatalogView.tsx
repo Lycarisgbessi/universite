@@ -1,21 +1,15 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Search, ShieldCheck } from 'lucide-react';
-import { formatCurrencyXof } from '../lib/academicRules';
-import type { ProgramItem } from '../types';
+import { Link } from 'react-router';
+import { formatCurrencyGnf } from '../../shared/academicRules.ts';
+import type { ProgramDto } from '../../shared/api/programs.ts';
 
 interface CatalogViewProps {
-  programs: ProgramItem[];
+  programs: ProgramDto[];
   loading: boolean;
-  onSelectProgram: (program: ProgramItem) => void;
-  onOpenVerify: () => void;
 }
 
-export function CatalogView({
-  programs,
-  loading,
-  onSelectProgram,
-  onOpenVerify,
-}: CatalogViewProps) {
+export function CatalogView({ programs, loading }: CatalogViewProps) {
   const [typeFilter, setTypeFilter] = useState<'all' | 'cursus' | 'ponctuelle'>('all');
   const [domainFilter, setDomainFilter] = useState<string>('all');
   const [onlyAudit, setOnlyAudit] = useState<boolean>(false);
@@ -69,13 +63,12 @@ export function CatalogView({
                 Explorer les formations
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <button
-                type="button"
-                onClick={onOpenVerify}
-                className="inline-flex items-center gap-2 px-5 py-3 border border-slate-300 hover:border-slate-400 bg-white text-slate-800 text-sm font-medium rounded-md transition-colors cursor-pointer"
+              <Link
+                to="/verifier"
+                className="inline-flex items-center gap-2 px-5 py-3 border border-slate-300 hover:border-slate-400 bg-white text-slate-800 text-sm font-medium rounded-md transition-colors"
               >
                 Vérifier un certificat
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -298,16 +291,15 @@ export function CatalogView({
                       {prog.durationLabel} · {prog.totalHours} h
                     </p>
                     <p className="font-mono-tabular text-sm font-semibold text-slate-900 whitespace-nowrap">
-                      {formatCurrencyXof(prog.priceXof)}
+                      {formatCurrencyGnf(prog.priceGnf)}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onSelectProgram(prog)}
-                    className="px-3.5 py-2 text-xs font-semibold text-[#114B36] border border-[#114B36] rounded-md hover:bg-[#114B36] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  <Link
+                    to={`/formations/${prog.slug}`}
+                    className="px-3.5 py-2 text-xs font-semibold text-[#114B36] border border-[#114B36] rounded-md hover:bg-[#114B36] hover:text-white transition-colors whitespace-nowrap shrink-0"
                   >
                     Consulter le programme
-                  </button>
+                  </Link>
                 </div>
               </article>
             ))}

@@ -1,115 +1,68 @@
-import type { UserProfile } from '../types';
-
-export type AppRoute =
-  | 'catalog'
-  | 'program_detail'
-  | 'verify'
-  | 'auth'
-  | 'personal'
-  | 'lms'
-  | 'teacher'
-  | 'admin';
+import { Link, useLocation } from 'react-router';
+import type { SessionUser } from '../lib/session';
 
 interface TopBarProps {
-  currentRoute: AppRoute;
-  user: UserProfile | null;
-  onNavigate: (route: AppRoute, sectionId?: string) => void;
+  user: SessionUser | null;
   onLogout: () => void;
 }
 
-export function TopBar({ currentRoute, user, onNavigate, onLogout }: TopBarProps) {
+/** Barre de navigation : chaque lien mène à une adresse réelle, l'écran courant y répond. */
+export function TopBar({ user, onLogout }: TopBarProps) {
+  const { pathname } = useLocation();
   const isTeacher = user && ['teacher', 'pedagogical_lead'].includes(user.role);
   const isAdmin = user && ['admin', 'finance', 'pedagogical_lead'].includes(user.role);
+
+  const linkClass = (active: boolean): string =>
+    `whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
+      active ? 'text-[#114B36] border-b border-[#114B36]' : 'hover:text-slate-900'
+    }`;
 
   return (
     <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-sm border-b border-slate-200 no-print">
       <div className="max-w-[1280px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line institutional wordmark */}
-        <button
-          type="button"
-          onClick={() => onNavigate('catalog')}
-          className="font-academic text-2xl font-semibold tracking-tight text-[#114B36] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#114B36]"
+        <Link
+          to="/"
+          className="font-academic text-2xl font-semibold tracking-tight text-[#114B36] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#114B36]"
         >
           Université Valmont
-        </button>
+        </Link>
 
-        {/* Zone 2: 4-5 concise single-line navigation links */}
         <nav
           aria-label="Navigation principale"
           className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
         >
-          <button
-            type="button"
-            onClick={() => onNavigate('catalog', 'catalogue')}
-            className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
-              currentRoute === 'catalog' || currentRoute === 'program_detail'
-                ? 'text-[#114B36] border-b border-[#114B36]'
-                : 'hover:text-slate-900'
-            }`}
-          >
+          <Link to="/" className={linkClass(pathname === '/' || pathname.startsWith('/formations'))}>
             Catalogue
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('catalog', 'modele-hybride')}
-            className="whitespace-nowrap shrink-0 pb-0.5 hover:text-slate-900 transition-colors cursor-pointer"
-          >
+          </Link>
+          <Link to="/#modele-hybride" className="whitespace-nowrap shrink-0 pb-0.5 hover:text-slate-900 transition-colors">
             Modèle hybride
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('verify')}
-            className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
-              currentRoute === 'verify'
-                ? 'text-[#114B36] border-b border-[#114B36]'
-                : 'hover:text-slate-900'
-            }`}
-          >
+          </Link>
+          <Link to="/verifier" className={linkClass(pathname === '/verifier')}>
             Vérifier un diplôme
-          </button>
+          </Link>
           {user && (
-            <button
-              type="button"
-              onClick={() => onNavigate('personal')}
-              className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
-                currentRoute === 'personal' || currentRoute === 'lms'
-                  ? 'text-[#114B36] border-b border-[#114B36]'
-                  : 'hover:text-slate-900'
-              }`}
-            >
+            <Link to="/espace-personnel" className={linkClass(pathname.startsWith('/espace-personnel') || pathname.startsWith('/salle/'))}>
               Mon espace
-            </button>
+            </Link>
           )}
           {isTeacher && (
-            <button
-              type="button"
-              onClick={() => onNavigate('teacher')}
-              className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
-                currentRoute === 'teacher'
-                  ? 'text-[#114B36] border-b border-[#114B36]'
-                  : 'hover:text-slate-900'
-              }`}
-            >
+            <Link to="/enseignant" className={linkClass(pathname === '/enseignant')}>
               Portail enseignant
-            </button>
+            </Link>
           )}
           {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onNavigate('admin')}
-              className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
-                currentRoute === 'admin'
-                  ? 'text-[#114B36] border-b border-[#114B36]'
-                  : 'hover:text-slate-900'
-              }`}
-            >
+            <Link to="/administration" className={linkClass(pathname === '/administration')}>
               Administration
-            </button>
+            </Link>
           )}
         </nav>
 
-        {/* Zone 3: Single primary action button */}
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center gap-3 shrink-0">
+          {user && (
+            <span className="hidden lg:inline text-xs text-slate-500">
+              {user.firstName} {user.lastName}
+            </span>
+          )}
           {user ? (
             <button
               type="button"
@@ -119,39 +72,37 @@ export function TopBar({ currentRoute, user, onNavigate, onLogout }: TopBarProps
               Déconnexion
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => onNavigate('auth')}
-              className="px-5 py-2 text-xs font-semibold text-white bg-[#114B36] hover:bg-[#0B3526] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            <Link
+              to="/connexion"
+              className="px-5 py-2 text-xs font-semibold text-white bg-[#114B36] hover:bg-[#0B3526] rounded-md transition-colors whitespace-nowrap shrink-0"
             >
               Se connecter
-            </button>
+            </Link>
           )}
         </div>
       </div>
 
-      {/* Compact mobile navigation row */}
       <div className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium text-slate-600">
-        <button type="button" onClick={() => onNavigate('catalog')} className="whitespace-nowrap shrink-0">
+        <Link to="/" className="whitespace-nowrap shrink-0">
           Catalogue
-        </button>
-        <button type="button" onClick={() => onNavigate('verify')} className="whitespace-nowrap shrink-0">
+        </Link>
+        <Link to="/verifier" className="whitespace-nowrap shrink-0">
           Vérifier un diplôme
-        </button>
+        </Link>
         {user && (
-          <button type="button" onClick={() => onNavigate('personal')} className="whitespace-nowrap shrink-0">
+          <Link to="/espace-personnel" className="whitespace-nowrap shrink-0">
             Mon espace
-          </button>
+          </Link>
         )}
         {isTeacher && (
-          <button type="button" onClick={() => onNavigate('teacher')} className="whitespace-nowrap shrink-0">
+          <Link to="/enseignant" className="whitespace-nowrap shrink-0">
             Enseignant
-          </button>
+          </Link>
         )}
         {isAdmin && (
-          <button type="button" onClick={() => onNavigate('admin')} className="whitespace-nowrap shrink-0">
+          <Link to="/administration" className="whitespace-nowrap shrink-0">
             Administration
-          </button>
+          </Link>
         )}
       </div>
     </header>
