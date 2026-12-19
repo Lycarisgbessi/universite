@@ -20,7 +20,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "migrate": "node scripts/migrate.ts",
-    "secrets:generate": "node scripts/generate-secrets.ts"
+    "secrets:generate": "node scripts/generate-secrets.ts",
+    "seed:demo": "node scripts/seed-demo.ts"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",
