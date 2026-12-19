@@ -1,5 +1,6 @@
 import { configureEmailWorker, processEmailQueue } from '../email/queue.ts';
 import type { Db } from '../db/client.ts';
+import { runDueTasks } from './tasks.ts';
 import { logger } from '../logger.ts';
 
 export interface WorkerContext {
@@ -13,11 +14,12 @@ export interface Workers {
 }
 
 /**
- * Tâches d'arrière-plan du processus : envoi des e-mails en attente, puis
- * (plus loin dans le projet) relances, purges et sauvegardes planifiées.
+ * Tâches d'arrière-plan du processus : envoi des e-mails en attente à chaque instant,
+ * et passage des tâches planifiées (relances, blocages, purges, sauvegarde) à leur rythme.
  */
 export function startBackgroundWorkers(context: WorkerContext): Workers {
   let running = false;
+  let tasksRunning = false;
   let stopped = false;
 
   configureEmailWorker(context);
@@ -34,16 +36,33 @@ export function startBackgroundWorkers(context: WorkerContext): Workers {
     }
   };
 
+  const scheduledTick = async (): Promise<void> => {
+    if (tasksRunning || stopped) return;
+    tasksRunning = true;
+    try {
+      await runDueTasks(context.db);
+    } catch (error) {
+      logger.error({ err: error }, 'Erreur des tâches planifiées');
+    } finally {
+      tasksRunning = false;
+    }
+  };
+
   const interval = setInterval(() => {
     void tick();
   }, 3_000);
   interval.unref();
+  const scheduledInterval = setInterval(() => {
+    void scheduledTick();
+  }, 60_000);
+  scheduledInterval.unref();
   void tick();
 
   return {
     stop: async () => {
       stopped = true;
       clearInterval(interval);
+      clearInterval(scheduledInterval);
     },
   };
 }
