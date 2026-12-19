@@ -1,12 +1,19 @@
 {
   "compilerOptions": {
     "target": "ES2024",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "moduleDetection": "force",
     "jsx": "react-jsx",
-    "types": ["vite/client", "node"],
+    "types": [
+      "vite/client",
+      "node"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -19,11 +26,16 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@shared/*": ["./shared/*"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@shared/*": [
+        "./shared/*"
+      ]
     }
   },
   "include": [
+    "src",
     "server",
     "shared",
     "scripts",
@@ -33,5 +45,11 @@
     "vitest.config.ts",
     "playwright.config.ts"
   ],
-  "exclude": ["dist", "node_modules", ".aistudio", "playwright-report", "test-results"]
+  "exclude": [
+    "dist",
+    "node_modules",
+    ".aistudio",
+    "playwright-report",
+    "test-results"
+  ]
 }

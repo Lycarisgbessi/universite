@@ -31,7 +31,7 @@ const METHODS: Array<{ id: PaymentMethod; label: string; hint: string }> = [
   { id: 'moov_money', label: 'Moov Money', hint: 'Numéro Moov Africa' },
   { id: 'wave', label: 'Wave / PayCard', hint: 'Compte Wave ou PayCard Guinée' },
   { id: 'virement', label: 'Virement bancaire', hint: 'RIB / IBAN Guinée (GN82…)' },
-  { id: 'carte_stripe', label: 'Carte bancaire (Stripe)', hint: 'Visa / Mastercard' },
+  { id: 'carte_bancaire', label: 'Carte bancaire', hint: 'Visa / Mastercard' },
 ];
 
 export function CheckoutModal({ context, onClose, onConfirmPayment }: CheckoutModalProps) {
@@ -166,7 +166,7 @@ export function CheckoutModal({ context, onClose, onConfirmPayment }: CheckoutMo
                     type="button"
                     onClick={() => {
                       setMethod(m.id);
-                      if (m.id === 'carte_stripe') setPayerAccount('•••• •••• •••• 4242');
+                      if (m.id === 'carte_bancaire') setPayerAccount('•••• •••• •••• 4242');
                       else if (m.id === 'virement') setPayerAccount('GN82 0010 0042 8899 1020 45');
                       else setPayerAccount(context.defaultPhone || '+224622451890');
                     }}
@@ -176,7 +176,7 @@ export function CheckoutModal({ context, onClose, onConfirmPayment }: CheckoutMo
                         : 'border-slate-200 text-slate-700 hover:border-slate-300'
                     }`}
                   >
-                    {m.id === 'carte_stripe' || m.id === 'virement' ? (
+                    {m.id === 'carte_bancaire' || m.id === 'virement' ? (
                       <CreditCard className="w-4 h-4 shrink-0" />
                     ) : (
                       <Smartphone className="w-4 h-4 shrink-0" />

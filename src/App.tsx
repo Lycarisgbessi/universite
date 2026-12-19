@@ -5,7 +5,6 @@ import { SessionProvider, useSession } from './lib/session';
 import type { ProgramDto } from '../shared/api/programs.ts';
 import { TopBar } from './components/TopBar';
 import { CatalogView } from './components/CatalogView';
-import { ProgramDetailView } from './components/ProgramDetailView';
 import { VerifyCertificateView } from './components/VerifyCertificateView';
 import { AuthView } from './components/AuthView';
 import { useNavigate } from 'react-router';
@@ -95,7 +94,10 @@ function Shell() {
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<CatalogView programs={programs} loading={loadingPrograms} />} />
-          <Route path="/formations/:slug" element={<ProgramDetailView />} />
+          <Route
+            path="/formations/:slug"
+            element={<PlaceholderPage title="Fiche de formation" />}
+          />
           <Route path="/verifier" element={<VerifyCertificateView />} />
           <Route
             path="/connexion"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Award, Download, Mail, ShieldCheck } from 'lucide-react';
-import { apiRequest, getAuthToken } from '../lib/api';
+import { apiRequest } from '../lib/api';
 import { formatCurrencyXof, formatPaymentMethodLabel, type PaymentMethod } from '../lib/academicRules';
 
 interface AdminDashboardData {
@@ -191,10 +191,7 @@ export function AdminBackOfficeView({ onCatalogMutated }: { onCatalogMutated: ()
   };
 
   const handleDownloadCsv = async () => {
-    const token = getAuthToken();
-    const res = await fetch('/api/admin/exports/finance.csv', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await fetch('/api/admin/exports/finance.csv', { credentials: 'same-origin' });
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

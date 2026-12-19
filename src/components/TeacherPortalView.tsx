@@ -60,11 +60,11 @@ export function TeacherPortalView() {
     try {
       const res = await apiRequest<TeacherDashboardPayload>('/api/teacher/dashboard');
       setData(res);
-      if (res.programs.length > 0 && !selectedProgramId) {
-        setSelectedProgramId(res.programs[0].id);
-        if (res.programs[0].modules.length > 0) {
-          setLessonModuleId(res.programs[0].modules[0].id);
-        }
+      const first = res.programs[0];
+      if (first && !selectedProgramId) {
+        setSelectedProgramId(first.id);
+        const firstModule = first.modules[0];
+        if (firstModule) setLessonModuleId(firstModule.id);
       }
       const drafts: Record<number, { score: string; comment: string; signed: boolean }> = {};
       for (const er of res.examRegistrations) {
@@ -292,7 +292,7 @@ export function TeacherPortalView() {
               <form onSubmit={handleAddLesson} className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
                 <h2 className="font-academic text-xl font-semibold text-slate-900">Ajouter un chapitre / quiz</h2>
                 <select
-                  value={lessonModuleId || currentProgram.modules[0].id}
+                  value={lessonModuleId || (currentProgram.modules[0]?.id ?? '')}
                   onChange={(e) => setLessonModuleId(Number(e.target.value))}
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded bg-white"
                 >

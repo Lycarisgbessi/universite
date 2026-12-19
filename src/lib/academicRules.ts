@@ -11,3 +11,4 @@ export {
   formatScoreOutOf20,
 } from '../../shared/academicRules.ts';
 export type { PaymentMethod } from '../../shared/payments.ts';
+export type { ProgramType } from '../../shared/catalog.ts';

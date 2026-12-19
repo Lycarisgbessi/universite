@@ -139,7 +139,7 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
         </div>
       )}
 
-      {result && !('error' in result) && result.status === 'valid' && result.certificate && (
+      {result && !('error' in result) && result.status === 'valid' && result.certificate && result.payload && result.signature && (
         <div className="space-y-6">
           <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 no-print">
             <div className="flex items-center gap-2.5 text-emerald-900">
