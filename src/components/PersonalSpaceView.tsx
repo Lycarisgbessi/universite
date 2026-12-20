@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Calendar, CheckCircle2, CreditCard, FileText, Laptop, Lock, Play, Shield } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { apiRequest } from '../lib/api';
+import { apiRequest, apiUpload } from '../lib/api';
 import { useSession } from '../lib/session';
 import { formatCurrencyGnf, formatPaymentMethodLabel } from '../../shared/academicRules.ts';
 import type { AdmissionDto } from '../../shared/api/admissions.ts';
@@ -45,6 +45,14 @@ interface DisplayOverview {
     installments: Array<{ id: number; label: string; dueDate: string; amountGnf: number; status: string; paid: boolean }>;
   }>;
   payments: Array<{ id: number; receiptNumber: string; createdAt: string; programTitle: string; method: string; amountGnf: number }>;
+  orders: Array<{
+    publicId: string;
+    label: string;
+    amountGnf: number;
+    status: string;
+    method: string;
+    transfer: { reference: string; beneficiary: string; bank: string; account: string } | null;
+  }>;
   examRegistrations: Array<{
     id: number;
     examTitle: string;
@@ -89,6 +97,7 @@ export function PersonalSpaceView() {
           admissions: AdmissionDto[];
           enrollments: EnrollmentDto[];
           payments: PaymentDto[];
+          orders: OrderDto[];
         }>('/api/me/overview'),
         apiRequest<{ programs: ProgramDto[] }>('/api/programs?limit=200').catch(() => ({ programs: [] })),
       ]);
@@ -153,6 +162,21 @@ export function PersonalSpaceView() {
           programTitle: pay.programTitle,
           method: pay.method,
           amountGnf: pay.amountGnf,
+        })),
+        orders: real.orders.map((order: OrderDto) => ({
+          publicId: order.publicId,
+          label: order.invoiceNumber,
+          amountGnf: order.amountGnf,
+          status: order.status,
+          method: order.method,
+          transfer: order.transfer
+            ? {
+                reference: order.transfer.reference,
+                beneficiary: order.transfer.beneficiary,
+                bank: order.transfer.bank,
+                account: order.transfer.account,
+              }
+            : null,
         })),
         examRegistrations: examRegistrations.registrations
           .filter((reg) => reg.status !== 'cancelled')
@@ -650,6 +674,114 @@ export function PersonalSpaceView() {
                   ))
                 )}
               </div>
+            </section>
+          )}
+
+          {/* Virement : commandes en attente de justificatif */}
+          {overview.orders.some((order) => order.status === 'awaiting_transfer') && (
+            <section className="space-y-4">
+              {overview.orders
+                .filter((order) => order.status === 'awaiting_transfer')
+                .map((order) => (
+                  <div
+                    key={order.publicId}
+                    className="bg-white border border-slate-200 rounded-lg p-5 space-y-3 text-xs"
+                    data-order-public-id={order.publicId}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-900">
+                        Virement à effectuer — {formatCurrencyGnf(order.amountGnf)}
+                      </p>
+                      <span className="font-mono-tabular text-slate-500">{order.publicId}</span>
+                    </div>
+                    {order.transfer && (
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-slate-600 bg-slate-50 border border-slate-200 rounded-md p-3">
+                        <div>
+                          <dt className="inline text-slate-500">Bénéficiaire : </dt>
+                          <dd className="inline font-semibold">{order.transfer.beneficiary}</dd>
+                        </div>
+                        <div>
+                          <dt className="inline text-slate-500">Banque : </dt>
+                          <dd className="inline font-semibold">{order.transfer.bank}</dd>
+                        </div>
+                        <div>
+                          <dt className="inline text-slate-500">Compte : </dt>
+                          <dd className="inline font-mono-tabular font-semibold">{order.transfer.account}</dd>
+                        </div>
+                        <div>
+                          <dt className="inline text-slate-500">Référence : </dt>
+                          <dd className="inline font-mono-tabular font-semibold">{order.transfer.reference}</dd>
+                        </div>
+                      </dl>
+                    )}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2">
+                      <div className="flex-1">
+                        <label
+                          className="block text-xs font-medium text-slate-700 mb-1"
+                          htmlFor={`proof-${order.publicId}`}
+                        >
+                          Justificatif de virement (PDF, JPEG, PNG · 5 Mo)
+                        </label>
+                        <input
+                          id={`proof-${order.publicId}`}
+                          data-order-input={order.publicId}
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                          className="w-full text-xs text-slate-700 file:mr-3 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:border file:border-slate-300 file:rounded-md file:bg-white file:cursor-pointer"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        data-order-reference={order.publicId}
+                        placeholder="Référence du virement (optionnel)"
+                        aria-label="Référence du virement"
+                        className="w-full sm:w-56 px-3 py-2 text-xs border border-slate-300 rounded-md"
+                      />
+                      <button
+                        type="button"
+                        data-order-submit={order.publicId}
+                        onClick={(e) => {
+                          const publicId = (e.currentTarget as HTMLElement).dataset.orderSubmit ?? '';
+                          const input = document.querySelector<HTMLInputElement>(`[data-order-input="${publicId}"]`);
+                          const referenceInput = document.querySelector<HTMLInputElement>(
+                            `[data-order-reference="${publicId}"]`,
+                          );
+                          if (!input || !input.files || input.files.length === 0) {
+                            setActionMsg('Ajoutez d’abord votre justificatif (PDF, JPEG ou PNG).');
+                            return;
+                          }
+                          const proof = input.files[0];
+                          if (!proof) {
+                            setActionMsg('Ajoutez d’abord votre justificatif (PDF, JPEG ou PNG).');
+                            return;
+                          }
+                          const form = new FormData();
+                          form.append('file', proof);
+                          void apiUpload<{ mediaId: number }>('/api/uploads/transfer-proof', form)
+                            .then((uploaded) =>
+                              apiRequest(`/api/me/orders/${publicId}/transfer-proof`, {
+                                method: 'POST',
+                                body: JSON.stringify({
+                                  mediaId: uploaded.mediaId,
+                                  reference: referenceInput?.value || undefined,
+                                }),
+                              }),
+                            )
+                            .then(() => {
+                              setActionMsg('Justificatif transmis : le service financier va le vérifier.');
+                              void loadOverview();
+                            })
+                            .catch((err) => {
+                              setActionMsg(err instanceof Error ? err.message : 'Transmission refusée.');
+                            });
+                        }}
+                        className="px-3 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer whitespace-nowrap"
+                      >
+                        Transmettre le justificatif
+                      </button>
+                    </div>
+                  </div>
+                ))}
             </section>
           )}
 
