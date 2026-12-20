@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Route, Routes, useLocation, useParams } from 'react-router';
+import { Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router';
 import { apiRequest } from './lib/api';
 import { SessionProvider, useSession } from './lib/session';
 import type { ProgramDto } from '../shared/api/programs.ts';
@@ -9,6 +9,7 @@ import { VerifyCertificateView } from './components/VerifyCertificateView';
 import { AuthView } from './components/AuthView';
 import { ProgramDetailView } from './components/ProgramDetailView';
 import { PersonalSpaceView } from './components/PersonalSpaceView';
+import { SandboxPaymentView } from './components/SandboxPaymentView';
 import { CourseRoomLms } from './components/CourseRoomLms';
 import { TeacherPortalView } from './components/TeacherPortalView';
 import { AdminBackOfficeView } from './components/AdminBackOfficeView';
@@ -60,6 +61,8 @@ function PlaceholderPage({ title }: { title: string }) {
 }
 
 function Shell() {
+  const searchParams = useSearchParams()[0];
+  const verifyCode = searchParams.get('code') ?? '';
   const session = useSession();
   const location = useLocation();
   const [programs, setPrograms] = useState<ProgramDto[]>([]);
@@ -106,7 +109,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<CatalogView programs={programs} loading={loadingPrograms} />} />
           <Route path="/formations/:slug" element={<ProgramDetailView />} />
-          <Route path="/verifier" element={<VerifyCertificateView />} />
+          <Route path="/verifier" element={<VerifyCertificateView initialCode={verifyCode} />} />
           <Route
             path="/connexion"
             element={
@@ -117,6 +120,7 @@ function Shell() {
           />
           <Route path="/espace-personnel" element={<PersonalSpaceView />} />
           <Route path="/salle/:programId" element={<CourseRoomRoute />} />
+          <Route path="/paiement/essai/:publicId" element={<SandboxPaymentView />} />
           <Route path="/enseignant" element={<TeacherPortalView />} />
           <Route path="/administration" element={<AdminBackOfficeView />} />
           <Route path="*" element={<PlaceholderPage title="Page introuvable" />} />
