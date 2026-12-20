@@ -1,0 +1,6747 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API Université Valmont",
+    "version": "2.0.0",
+    "description": "Plateforme de formation universitaire en ligne. Session par cookie (valmont_session) et jeton CSRF (en-tête x-csrf-token, reçu à l’ouverture de session) obligatoires sur toute requête qui modifie des données. Erreurs en JSON : { error: { message, code, details?, requestId } }."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Même origine que l’interface"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "valmont_session",
+        "description": "Session ouverte par POST /api/auth/login puis /api/auth/verify-otp (double facteur e-mail)."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Authentification"
+    },
+    {
+      "name": "Catalogue"
+    },
+    {
+      "name": "Administration"
+    },
+    {
+      "name": "Espace personnel"
+    },
+    {
+      "name": "Prestataire simulé"
+    },
+    {
+      "name": "Salle de cours"
+    },
+    {
+      "name": "Assiduité"
+    },
+    {
+      "name": "Portail enseignant"
+    },
+    {
+      "name": "Examens"
+    },
+    {
+      "name": "Certificats"
+    },
+    {
+      "name": "Vérification"
+    },
+    {
+      "name": "Administration — Comptes"
+    },
+    {
+      "name": "Administration — Réglages"
+    },
+    {
+      "name": "Administration — Journaux"
+    },
+    {
+      "name": "Administration — Tableau de bord et exports"
+    },
+    {
+      "name": "Webhooks"
+    }
+  ],
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "summary": "Créer un compte ; un code d’activation est envoyé par e-mail",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Vérifier le mot de passe ; un code de double facteur est envoyé par e-mail",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-otp": {
+      "post": {
+        "summary": "Valider le code et ouvrir la session",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/resend-otp": {
+      "post": {
+        "summary": "Demander un nouveau code",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "summary": "Recevoir un code de récupération du mot de passe",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "summary": "Définir un nouveau mot de passe avec le code de récupération",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "summary": "Profil courant, jeton CSRF et droits",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Fermer la session en cours",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "summary": "Sessions actives du compte",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/:id": {
+      "delete": {
+        "summary": "Fermer une autre session de son compte",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/auth/demo-inbox": {
+      "get": {
+        "summary": "Boîte d’essai des e-mails (mode démonstration uniquement)",
+        "tags": [
+          "Authentification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/programs": {
+      "get": {
+        "summary": "Catalogue des formations, avec filtres et recherche",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/catalog/facets": {
+      "get": {
+        "summary": "Valeurs proposées par les filtres du catalogue",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/programs/:slug": {
+      "get": {
+        "summary": "Détail d’une formation : programme, enseignants, rentrées",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/programs": {
+      "get": {
+        "summary": "Toutes les formations, brouillons compris (administration)",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "catalog:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : catalog:manage."
+      },
+      "post": {
+        "summary": "Créer une formation (en brouillon)",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "catalog:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : catalog:manage.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/programs/:id": {
+      "patch": {
+        "summary": "Modifier une formation (prix, contenu, publication, enseignants)",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "catalog:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : catalog:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/programs/:id/image": {
+      "post": {
+        "summary": "Remplacer le visuel d’une formation (JPEG, PNG, WebP ; 5 Mo maximum)",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "catalog:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : catalog:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/programs/:id/cohorts": {
+      "post": {
+        "summary": "Planifier une rentrée",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "catalog:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : catalog:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/cohorts/:id": {
+      "delete": {
+        "summary": "Supprimer une rentrée",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "catalog:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : catalog:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/overview": {
+      "get": {
+        "summary": "Espace personnel : dossiers d’admission, inscriptions, commandes et reçus",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/uploads/admission-document": {
+      "post": {
+        "summary": "Verser une pièce de dossier d’admission (PDF, JPEG, PNG ; 5 Mo maximum)",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/uploads/transfer-proof": {
+      "post": {
+        "summary": "Verser un justificatif de virement (PDF, JPEG, PNG ; 5 Mo maximum)",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/enrollments/audit": {
+      "post": {
+        "summary": "Ouvrir la voie d’audit libre d’une formation",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/me/enrollments": {
+      "get": {
+        "summary": "Mes inscriptions, leur progression et mes échéances",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/admin/enrollments": {
+      "get": {
+        "summary": "Inscriptions (administration et service financier)",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/enrollments/:id/block": {
+      "post": {
+        "summary": "Suspendre l’accès d’une inscription, ou lever la suspension manuelle",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "enrollments:block"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : enrollments:block.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/me/admissions": {
+      "post": {
+        "summary": "Déposer un dossier d’admission à un cursus",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Mes dossiers d’admission",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/me/admissions/:id": {
+      "get": {
+        "summary": "Un de mes dossiers d’admission",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/admissions/:id/documents": {
+      "post": {
+        "summary": "Compléter mon dossier avec de nouvelles pièces",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/me/admissions/documents/:id/file": {
+      "get": {
+        "summary": "Télécharger une pièce de mon dossier",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/admissions": {
+      "get": {
+        "summary": "Dossiers d’admission à examiner (scolarité)",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "admissions:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : admissions:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/admissions/:id": {
+      "get": {
+        "summary": "Détail d’un dossier d’admission",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "admissions:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : admissions:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/admission-documents/:id/file": {
+      "get": {
+        "summary": "Ouvrir une pièce versée par un candidat",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "admissions:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : admissions:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/admission-documents/:id": {
+      "patch": {
+        "summary": "Accepter une pièce, ou la refuser avec un motif",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "admissions:decide"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : admissions:decide.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/admissions/:id/decision": {
+      "post": {
+        "summary": "Décider d’un dossier : admission validée, ou refus motivé",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "admissions:decide"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : admissions:decide.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/me/orders": {
+      "post": {
+        "summary": "Créer une commande de règlement (montant fixé par le serveur) ; une commande identique ouverte est renvoyée",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Mes commandes de règlement et leur état",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/me/orders/:publicId": {
+      "get": {
+        "summary": "Une de mes commandes (suivi du règlement)",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/orders/:publicId/cancel": {
+      "post": {
+        "summary": "Annuler ma commande non réglée",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/orders/:publicId/transfer-proof": {
+      "post": {
+        "summary": "Transmettre le justificatif d’un virement bancaire",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/me/payments": {
+      "get": {
+        "summary": "Mes règlements encaissés et leurs reçus",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/me/payments/:id/receipt.pdf": {
+      "get": {
+        "summary": "Reçu officiel au format PDF",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/invoices/:id.pdf": {
+      "get": {
+        "summary": "Facture au format PDF",
+        "tags": [
+          "Espace personnel"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/payments/sandbox/:publicId": {
+      "get": {
+        "summary": "Prestataire simulé : récapitulatif du paiement d’essai (démonstration et tests uniquement)",
+        "tags": [
+          "Prestataire simulé"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Prestataire simulé : issue du paiement d’essai, puis notification signée à la plateforme",
+        "tags": [
+          "Prestataire simulé"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/orders": {
+      "get": {
+        "summary": "Commandes de règlement (service financier)",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "finance:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : finance:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/orders/:id/confirm-transfer": {
+      "post": {
+        "summary": "Encaisser un virement constaté sur le relevé bancaire",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "finance:confirm_transfer"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : finance:confirm_transfer.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/transfers": {
+      "get": {
+        "summary": "Justificatifs de virement transmis par les étudiants",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "finance:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : finance:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/transfers/:id/file": {
+      "get": {
+        "summary": "Ouvrir un justificatif de virement",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "finance:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : finance:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/transfers/:id/accept": {
+      "post": {
+        "summary": "Accepter un justificatif : le règlement est encaissé",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "finance:confirm_transfer"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : finance:confirm_transfer.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/transfers/:id/reject": {
+      "post": {
+        "summary": "Refuser un justificatif, avec un motif communiqué à l’étudiant",
+        "tags": [
+          "Administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "finance:confirm_transfer"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : finance:confirm_transfer.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/programs/:programId/room": {
+      "get": {
+        "summary": "Salle de cours d’une formation : leçons ouvertes au compte, état, verrous",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/lessons/:id": {
+      "get": {
+        "summary": "Contenu d’une leçon (accessible et déverrouillée seulement)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/lessons/:id/document": {
+      "get": {
+        "summary": "Document protégé d’une leçon",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/lessons/:id/complete": {
+      "post": {
+        "summary": "Valider une leçon (temps de suivi constaté par le serveur)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/lessons/:id/quiz-attempts": {
+      "post": {
+        "summary": "Soumettre une auto-évaluation (formative : aucune validation académique)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/lessons/:id/quiz-attempts/latest": {
+      "get": {
+        "summary": "Relire le corrigé de sa dernière auto-évaluation",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/attendance/sessions": {
+      "post": {
+        "summary": "Ouvrir le suivi de présence d’une leçon",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/attendance/sessions/:id/heartbeat": {
+      "post": {
+        "summary": "Signaler sa présence : le navigateur annonce son état, le serveur mesure le temps",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/attendance/sessions/:id/end": {
+      "post": {
+        "summary": "Terminer le suivi de présence d’une leçon",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/attendance/challenges/:id/response": {
+      "post": {
+        "summary": "Répondre à un contrôle de présence",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/attendance/challenges/:id/capture": {
+      "post": {
+        "summary": "Transmettre l’image d’un contrôle de présence (JPEG, PNG, WebP ; 200 Ko maximum)",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/security-alert": {
+      "post": {
+        "summary": "Signaler un comportement anormal du lecteur de cours",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/stream/:token": {
+      "get": {
+        "summary": "Diffusion signée d’une vidéo (billet court, lecture en ligne, aucune remise de fichier)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/lms/lessons/:id/stream-ticket": {
+      "post": {
+        "summary": "Demander un billet de diffusion signé pour la vidéo d’une leçon",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/scorm/:packageId": {
+      "get": {
+        "summary": "Lancer un contenu SCORM (coquille hôte avec API JavaScript)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/scorm/:packageId/files/*splat": {
+      "get": {
+        "summary": "Fichier d’un contenu SCORM déployé",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/scorm/:packageId/runtime": {
+      "post": {
+        "summary": "Runtime SCORM : lecture et enregistrement des déclarations du SCO",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/programs/:programId/webinars": {
+      "get": {
+        "summary": "Webinaires de la formation, vus d’un inscrit",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/programs/:programId/messages": {
+      "get": {
+        "summary": "Ma messagerie avec l’équipe de la formation",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Écrire à l’équipe de la formation",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/me/conversations": {
+      "get": {
+        "summary": "Mes messageries, formations confondues",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/teaching/programs/:programId": {
+      "get": {
+        "summary": "Formation vue de son équipe : modules, leçons, brouillons",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/programs/:programId/modules": {
+      "post": {
+        "summary": "Ajouter un module à la formation",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/teaching/modules/:moduleId": {
+      "patch": {
+        "summary": "Modifier un module (titre, ordre, déverrouillage, contenu SCORM)",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Supprimer un module vide",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/modules/:moduleId/lessons": {
+      "post": {
+        "summary": "Ajouter une leçon à un module",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/teaching/lessons/:lessonId": {
+      "patch": {
+        "summary": "Modifier une leçon : titre, ordre, état, contenu",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Supprimer une leçon",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/lessons/:lessonId/video": {
+      "post": {
+        "summary": "Verser la vidéo MP4 d’une leçon (chiffrée au repos)",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/lessons/:lessonId/document": {
+      "post": {
+        "summary": "Verser le document PDF d’une leçon (chiffré au repos)",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/programs/:programId/scorm": {
+      "post": {
+        "summary": "Verser un colis SCORM 1.2/2004 (zip, manifeste vérifié)",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/scorm/:packageId": {
+      "delete": {
+        "summary": "Retirer un colis SCORM non attaché",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/scorm/:packageId/attempts": {
+      "get": {
+        "summary": "Suivi des essais d’un colis SCORM",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/scorm/:packageId/attempts.csv": {
+      "get": {
+        "summary": "Exporter le suivi des essais SCORM (CSV)",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/programs/:programId/webinars": {
+      "get": {
+        "summary": "Webinaires de la formation, tels que l’équipe les voit",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Planifier un webinaire",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/teaching/webinars/:webinarId": {
+      "patch": {
+        "summary": "Modifier un webinaire : horaire, lien, état",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Supprimer un webinaire planifié",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/webinars/:webinarId/recording": {
+      "post": {
+        "summary": "Déposer l’enregistrement MP4 d’un webinaire",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/programs/:programId/conversations": {
+      "get": {
+        "summary": "Messageries des étudiants de la formation",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/teaching/programs/:programId/conversations/:studentId": {
+      "get": {
+        "summary": "Lire le fil d’un étudiant",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Répondre à un étudiant",
+        "tags": [
+          "Portail enseignant"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/programs/:programId/forum": {
+      "get": {
+        "summary": "Discussions du forum d’une formation",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/programs/:programId/forum/threads": {
+      "post": {
+        "summary": "Ouvrir une discussion",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/forum/threads/:id": {
+      "get": {
+        "summary": "Messages d’une discussion",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/lms/forum/threads/:id/posts": {
+      "post": {
+        "summary": "Répondre dans une discussion",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/forum/threads/:id/moderation": {
+      "post": {
+        "summary": "Épingler ou fermer une discussion (modération)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/lms/forum/posts/:id": {
+      "patch": {
+        "summary": "Modifier son message (dans le quart d’heure)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Retirer son message, ou un message quelconque (modération)",
+        "tags": [
+          "Salle de cours"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/attendance-consent": {
+      "post": {
+        "summary": "Donner ou retirer son accord au contrôle d’assiduité par webcam",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/me/attendance": {
+      "get": {
+        "summary": "Son propre suivi d’assiduité dans une formation",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/attendance/sessions/:id": {
+      "get": {
+        "summary": "Détail de l’une de ses séances de suivi",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/attendance/challenges/:id/capture": {
+      "get": {
+        "summary": "Image de l’un de ses contrôles de présence",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/attendance/programs/:programId/students": {
+      "get": {
+        "summary": "Rapport d’assiduité d’une formation, étudiant par étudiant",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "attendance:read_own"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : attendance:read_own.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/attendance/enrollments/:id/sessions": {
+      "get": {
+        "summary": "Séances de suivi d’un inscrit dans une formation",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "attendance:read_own"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : attendance:read_own.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/attendance/sessions/:id": {
+      "get": {
+        "summary": "Détail d’une séance de suivi : chronologie et contrôles de présence",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "attendance:read_own"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : attendance:read_own.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/attendance/challenges/:id/capture": {
+      "get": {
+        "summary": "Image d’un contrôle de présence",
+        "tags": [
+          "Assiduité"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "attendance:read_own"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : attendance:read_own.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/exam/sessions": {
+      "get": {
+        "summary": "Sessions d’examen, d’une formation ou de toutes",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Planifier une session d’examen en présentiel",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "exams:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : exams:manage.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/exam/sessions/:sessionId": {
+      "get": {
+        "summary": "Détail d’une session d’examen",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Modifier une session ; ses inscrits sont convoqués à nouveau si la date ou le lieu change",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "exams:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : exams:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/exam/sessions/:sessionId/status": {
+      "post": {
+        "summary": "Démarrer, clore ou annuler une session",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "exams:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : exams:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/exam/sessions/:sessionId/publish": {
+      "post": {
+        "summary": "Publier les résultats d’une session close et entièrement notée",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "exams:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : exams:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/exam/sessions/:sessionId/registrations": {
+      "get": {
+        "summary": "Inscrits d’une session, pour la feuille d’émargement et les notes",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Inscrire un candidat à la session (scolarité)",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "exams:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : exams:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/exam/sessions/:sessionId/candidates": {
+      "get": {
+        "summary": "Inscrits à la formation qu’on peut encore inscrire à la session",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/exam/sessions/:sessionId/attendance-sheet": {
+      "get": {
+        "summary": "Feuille d’émargement au format PDF",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/exam/sessions/:sessionId/registrations/:userId": {
+      "delete": {
+        "summary": "Annuler l’inscription d’un candidat (scolarité)",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "exams:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : exams:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/exam/sessions/:sessionId/attendance": {
+      "post": {
+        "summary": "Constater les présences depuis la feuille d’émargement signée",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/exam/registrations/:registrationId/grade": {
+      "post": {
+        "summary": "Saisir ou corriger la note d’un candidat présent",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/exam/registrations/:registrationId/validate": {
+      "post": {
+        "summary": "Valider une évaluation et délivrer son document signé",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "certificates:issue"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : certificates:issue.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/exam/registrations/:registrationId/certificate": {
+      "post": {
+        "summary": "Délivrer le document d’une évaluation validée (émission manuelle)",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "certificates:issue"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : certificates:issue.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/exams": {
+      "get": {
+        "summary": "Sessions d’examen à venir de mes formations, et mes conditions",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/me/exams/:sessionId/register": {
+      "post": {
+        "summary": "S’inscrire à une session d’examen ; la convocation part par e-mail",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Se désister d’une session d’examen",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/exam-registrations": {
+      "get": {
+        "summary": "Mes inscriptions aux examens, résultats compris une fois publiés",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/me/exam-registrations/:registrationId/convocation": {
+      "get": {
+        "summary": "Ma convocation au format PDF",
+        "tags": [
+          "Examens"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/certificates": {
+      "get": {
+        "summary": "Mes diplômes, certificats et attestations",
+        "tags": [
+          "Certificats"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/me/certificates/:id/pdf": {
+      "get": {
+        "summary": "Télécharger un de mes documents signés",
+        "tags": [
+          "Certificats"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/me/attestations": {
+      "post": {
+        "summary": "Demander mon attestation d’assiduité (voie d’audit)",
+        "tags": [
+          "Certificats"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/certificates": {
+      "get": {
+        "summary": "Registre des documents délivrés d’une formation",
+        "tags": [
+          "Certificats"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "certificates:issue"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : certificates:issue.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/certificates/attestations": {
+      "post": {
+        "summary": "Délivrer l’attestation d’assiduité d’un auditeur",
+        "tags": [
+          "Certificats"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "certificates:issue"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : certificates:issue.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/certificates/:id/revoke": {
+      "post": {
+        "summary": "Révoquer un document délivré, avec motif",
+        "tags": [
+          "Certificats"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "certificates:revoke"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : certificates:revoke.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/verify/key": {
+      "get": {
+        "summary": "Clé publique de signature des documents, pour vérifier hors plateforme",
+        "tags": [
+          "Vérification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/verify/:code": {
+      "get": {
+        "summary": "Vérifier publiquement un diplôme, un certificat ou une attestation",
+        "tags": [
+          "Vérification"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "summary": "Comptes : recherche, filtres, pagination",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      },
+      "post": {
+        "summary": "Ouvrir un compte et convier son titulaire à choisir son mot de passe",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:manage.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/:userId": {
+      "get": {
+        "summary": "Fiche d’un compte : inscriptions, résultats, documents, dossier, encaissements",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Modifier l’identité, le rôle ou la fiche d’enseignant d’un compte",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/:userId/status": {
+      "post": {
+        "summary": "Activer ou désactiver un compte (motif exigé pour désactiver)",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/:userId/academic-status": {
+      "post": {
+        "summary": "Corriger le statut académique d’un compte",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/:userId/sessions/revoke": {
+      "post": {
+        "summary": "Fermer toutes les sessions ouvertes d’un compte",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/users/:userId/invitation": {
+      "post": {
+        "summary": "Renvoyer l’invitation à choisir son mot de passe",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/users/:userId/anonymize": {
+      "post": {
+        "summary": "Anonymiser un compte : effacer ses données personnelles (irréversible)",
+        "tags": [
+          "Administration — Comptes"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "users:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : users:manage.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings": {
+      "get": {
+        "summary": "Réglages de la plateforme, avec leur nature et la version lue",
+        "tags": [
+          "Administration — Réglages"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "settings:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : settings:manage."
+      },
+      "patch": {
+        "summary": "Modifier des réglages (modification partielle, version lue exigée)",
+        "tags": [
+          "Administration — Réglages"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "settings:manage"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : settings:manage.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/audit-logs": {
+      "get": {
+        "summary": "Journal des actions d’administration",
+        "tags": [
+          "Administration — Journaux"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "audit:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : audit:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/security-logs": {
+      "get": {
+        "summary": "Journal des événements de sécurité",
+        "tags": [
+          "Administration — Journaux"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "logs:security:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : logs:security:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/email-jobs": {
+      "get": {
+        "summary": "File d’envoi des e-mails : état de chaque message",
+        "tags": [
+          "Administration — Journaux"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "logs:email:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : logs:email:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "schema": {},
+            "description": "Filtres et pagination (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/email-jobs/:jobId/retry": {
+      "post": {
+        "summary": "Relancer l’envoi d’un message échoué ou annulé",
+        "tags": [
+          "Administration — Journaux"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "logs:email:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : logs:email:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard": {
+      "get": {
+        "summary": "Tableau de bord : revenus, inscriptions, assiduité, activité (temps réel)",
+        "tags": [
+          "Administration — Tableau de bord et exports"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/admin/dashboard.pdf": {
+      "get": {
+        "summary": "Synthèse du tableau de bord au format PDF",
+        "tags": [
+          "Administration — Tableau de bord et exports"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/admin/exports/payments.csv": {
+      "get": {
+        "summary": "Export comptable des encaissements (CSV)",
+        "tags": [
+          "Administration — Tableau de bord et exports"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "finance:export"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : finance:export."
+      }
+    },
+    "/api/admin/exports/enrollments.csv": {
+      "get": {
+        "summary": "Export des inscriptions et de leur suivi (CSV)",
+        "tags": [
+          "Administration — Tableau de bord et exports"
+        ],
+        "security": [
+          {
+            "sessionCookie": [
+              "students:read_all"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "description": "Droit requis : students:read_all."
+      }
+    },
+    "/api/webhooks/resend": {
+      "post": {
+        "summary": "Notifications de Resend (rebonds, plaintes) ; signature vérifiée",
+        "tags": [
+          "Webhooks"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/webhooks/payments/sandbox": {
+      "post": {
+        "summary": "Règlements annoncés par le prestataire simulé ; signature vérifiée (démonstration et tests)",
+        "tags": [
+          "Webhooks"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    },
+    "/api/webhooks/payments/stripe": {
+      "post": {
+        "summary": "Règlements annoncés par Stripe ; signature vérifiée",
+        "tags": [
+          "Webhooks"
+        ],
+        "security": [],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        }
+      }
+    }
+  }
+}
