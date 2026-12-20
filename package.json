@@ -23,7 +23,8 @@
     "secrets:generate": "node scripts/generate-secrets.ts",
     "seed:demo": "node scripts/seed-demo.ts",
     "openapi": "node scripts/generate-openapi.ts",
-    "restore": "node scripts/restore-backup.ts"
+    "restore": "node scripts/restore-backup.ts",
+    "load-test": "node scripts/load-test.ts"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",
@@ -31,7 +32,7 @@
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@mediapipe/tasks-vision": "^1.4.0",
     "@node-rs/argon2": "^2.2.2",
-    "adm-zip": "^0.5.16",
+    "adm-zip": "^0.6.1",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
@@ -69,7 +70,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/adm-zip": "^0.5.7",
+    "@types/adm-zip": "^0.6.0",
     "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
