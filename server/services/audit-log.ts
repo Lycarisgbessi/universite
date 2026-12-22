@@ -14,7 +14,7 @@ export interface AuditEntry {
  * un déclencheur en base refuse toute modification ou suppression depuis l'application.
  */
 export async function logAudit(db: Db, entry: AuditEntry): Promise<void> {
-  await db.exec(
+  await db.execute(
     `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details_json, ip_address, created_at)
      VALUES ($1, $2, $3, $4, $5::jsonb, $6, now())`,
     [

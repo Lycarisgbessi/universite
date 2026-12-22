@@ -89,7 +89,7 @@ export async function createAdmission(
   }
 
   return db.tx(async (tx) => {
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
     const open = await tx.one(
       `SELECT 1 FROM admissions WHERE user_id = $1 AND program_id = $2
        AND status IN ('pending', 'incomplete', 'validated') LIMIT 1`,
@@ -120,7 +120,7 @@ export async function createAdmission(
         status: 'pending',
       });
     }
-    await tx.exec(
+    await tx.execute(
       "UPDATE users SET academic_status = 'candidat', updated_at = now() WHERE id = $1 AND academic_status = 'prospect'",
       [userId],
     );
@@ -271,7 +271,7 @@ export async function decideAdmission(
     });
     if (!updated) throw notFound('Dossier d’admission introuvable.');
     if (input.decision === 'validated') {
-      await tx.exec(
+      await tx.execute(
         `UPDATE users SET academic_status = 'etudiant_admis', updated_at = now()
          WHERE id = $1 AND academic_status IN ('prospect', 'candidat')`,
         [admission.user_id],

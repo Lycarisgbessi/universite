@@ -44,7 +44,7 @@ export async function autoBlockLateEnrollments(db: Db, settings: Settings, now: 
         [row.id],
       );
       if (!locked || locked.status !== 'active') return;
-      await tx.exec(
+      await tx.execute(
         `UPDATE enrollments SET status = 'blocked_payment', blocked_reason = 'late_installment', updated_at = now()
          WHERE id = $1`,
         [row.id],
@@ -85,7 +85,7 @@ export async function autoBlockLateEnrollments(db: Db, settings: Settings, now: 
 
 /** Expire les commandes jamais réglées dans leur durée de validité. */
 export async function expireStaleOrders(db: Db, now: Date = new Date()): Promise<number> {
-  const result = await db.exec(
+  const result = await db.execute(
     `UPDATE payment_orders SET status = 'expired', updated_at = now()
      WHERE status IN ('pending', 'processing', 'awaiting_transfer') AND expires_at < $1`,
     [now],
@@ -100,7 +100,7 @@ export async function purgeExpiredData(
   now: Date = new Date(),
 ): Promise<{ logs: number; otp: number; jobs: number; emails: number; rateLimits: number }> {
   const logs = await db
-    .exec(
+    .execute(
       `DELETE FROM security_logs WHERE created_at < $1
        AND created_at < ($1::timestamptz - ($2::int * interval '1 month'))`,
       [now, settings.logRetentionMonths],
@@ -110,20 +110,20 @@ export async function purgeExpiredData(
       async (count) =>
         count +
         (await db
-          .exec(
+          .execute(
             "DELETE FROM audit_logs WHERE created_at < $1 AND created_at < now() - ($2::int * interval '1 month')",
             [now, settings.logRetentionMonths],
           )
           .then((r) => r.rowCount ?? 0)),
     );
   const otp = await db
-    .exec("DELETE FROM otp_codes WHERE expires_at < ($1::timestamptz - interval '2 days')", [now])
+    .execute("DELETE FROM otp_codes WHERE expires_at < ($1::timestamptz - interval '2 days')", [now])
     .then((r) => r.rowCount ?? 0);
   const jobs = await db
-    .exec("DELETE FROM jobs WHERE status IN ('done', 'failed') AND created_at < $1 - interval '30 days'", [now])
+    .execute("DELETE FROM jobs WHERE status IN ('done', 'failed') AND created_at < $1 - interval '30 days'", [now])
     .then((r) => r.rowCount ?? 0);
   const emails = await db
-    .exec(
+    .execute(
       `DELETE FROM email_jobs WHERE status IN ('sent', 'failed', 'cancelled', 'bounced', 'suppressed')
        AND created_at < $1 - interval '90 days'`,
       [now],

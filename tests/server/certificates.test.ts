@@ -365,16 +365,16 @@ describe('vérification publique', () => {
     }
 
     // Un compte anonymisé cesse d'être nommé publiquement ; le document vérifié reste sinon identique.
-    await server.db.exec('UPDATE users SET anonymized_at = now() WHERE id = $1', [Mariama.id]);
+    await server.db.execute('UPDATE users SET anonymized_at = now() WHERE id = $1', [Mariama.id]);
     expect(await verify(code)).toMatchObject({ valid: true, certificate: { holderName: 'Compte supprimé' } });
     expect(
       bodyAs<MyCertificatesDto>(await admin.client.get(`/api/certificates?programId=${certificate.program.id}`))
         .certificates[0],
     ).toMatchObject({ holderName: 'Compte supprimé' });
-    await server.db.exec('UPDATE users SET anonymized_at = NULL WHERE id = $1', [Mariama.id]);
+    await server.db.execute('UPDATE users SET anonymized_at = NULL WHERE id = $1', [Mariama.id]);
 
     // Base altérée : le contenu ne vérifie plus, le document n'est jamais dit authentique, l'administration est alertée.
-    await server.db.exec(
+    await server.db.execute(
       `UPDATE certificates SET payload_json = jsonb_set(payload_json, '{holder}', '"Quelqu’un d’autre"') WHERE certificate_number = $1`,
       [number],
     );
@@ -487,9 +487,10 @@ describe('retrait', () => {
     // Garde-fou : une ligne notée qui remonterait malgré tout (document délivré entre-temps, reprise de données)
     // ne valide pas un second document pour la même formation.
     await bringExamDay(server.db, session.id);
-    await server.db.exec(`UPDATE exam_sessions SET status = 'completed', results_published_at = now() WHERE id = $1`, [
-      session.id,
-    ]);
+    await server.db.execute(
+      `UPDATE exam_sessions SET status = 'completed', results_published_at = now() WHERE id = $1`,
+      [session.id],
+    );
     const stale = await server.db.one<{ id: number }>(
       `INSERT INTO exam_registrations (exam_session_id, user_id, program_id, status, attendance_signed, signed_by,
          score_over_20, graded_by, graded_at, teacher_comment, convocation_number)
@@ -514,7 +515,7 @@ describe('attestation d’assiduité', () => {
     const auditor = await member('auditor');
     const enrollmentId = await enrollUser(server.db, auditor.id, programId, { track: 'audit' });
     if (watched > 0) await makeCandidateReady(server.db, auditor.id, programId, lessonId, { watched, verified });
-    await server.db.exec(
+    await server.db.execute(
       `UPDATE enrollments SET audit_started_at = now() - interval '20 days',
          audit_expires_at = now() - interval '6 days' WHERE id = $1`,
       [enrollmentId],
@@ -677,15 +678,15 @@ describe('conditions de délivrance', () => {
       'Progression des modules : 0 % sur 100 % requis.',
       'Assiduité vérifiée : 0 % sur 75 % requis.',
     ]);
-    await server.db.exec(
+    await server.db.execute(
       `INSERT INTO attendance_sessions (user_id, program_id, lesson_id, status, ended_at, watched_seconds, verified_seconds)
        VALUES ($1, $2, $3, 'valid', now(), 7200, 6000)`,
       [Mariama.id, programId, lessonId],
     );
-    await server.db.exec('UPDATE enrollments SET progress_percent = 60 WHERE user_id = $1', [Mariama.id]);
+    await server.db.execute('UPDATE enrollments SET progress_percent = 60 WHERE user_id = $1', [Mariama.id]);
     expect(await conditions()).toEqual(['Progression des modules : 60 % sur 100 % requis.']);
-    await server.db.exec('UPDATE enrollments SET progress_percent = 100 WHERE user_id = $1', [Mariama.id]);
-    await server.db.exec('UPDATE attendance_sessions SET verified_seconds = 3600 WHERE user_id = $1', [Mariama.id]);
+    await server.db.execute('UPDATE enrollments SET progress_percent = 100 WHERE user_id = $1', [Mariama.id]);
+    await server.db.execute('UPDATE attendance_sessions SET verified_seconds = 3600 WHERE user_id = $1', [Mariama.id]);
     expect(await conditions()).toEqual(['Assiduité vérifiée : 50 % sur 75 % requis.']);
     expect(
       (await server.db.one<{ status: string }>('SELECT status FROM exam_registrations WHERE id = $1', [graded!.id]))
@@ -698,7 +699,7 @@ describe('conditions de délivrance', () => {
     );
 
     // Conditions réunies : validée, sans document (émission manuelle demandée).
-    await server.db.exec('UPDATE attendance_sessions SET verified_seconds = 6000 WHERE user_id = $1', [Mariama.id]);
+    await server.db.execute('UPDATE attendance_sessions SET verified_seconds = 6000 WHERE user_id = $1', [Mariama.id]);
     const validated = await lead.client.post(validatePath);
     expect(validated.status).toBe(200);
     expect(bodyAs<{ registration: ExamRegistrationDto; certificate: CertificateDto | null }>(validated)).toMatchObject({

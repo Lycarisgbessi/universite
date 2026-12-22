@@ -121,7 +121,7 @@ export async function issueCertificate(tx: Db, facts: CertificateFacts): Promise
   // Un diplôme ou un certificat délivré fait de son porteur un diplômé ; une attestation
   // ne juge aucune réussite et ne change rien à son statut.
   if (facts.docType !== 'attestation_assiduite') {
-    await tx.exec(
+    await tx.execute(
       `UPDATE users SET academic_status = 'diplome', updated_at = now()
        WHERE id = $1 AND academic_status <> 'diplome'`,
       [facts.userId],
@@ -179,7 +179,7 @@ export async function ensureCertificatePdf(db: Db, row: CertificateViewRow): Pro
     buffer: pdf,
     metadata: { document: 'certificate', certificateId: row.id, certificateNumber: row.certificate_number },
   });
-  await db.exec('UPDATE certificates SET pdf_media_id = $2 WHERE id = $1', [row.id, media.id]);
+  await db.execute('UPDATE certificates SET pdf_media_id = $2 WHERE id = $1', [row.id, media.id]);
   return media.id;
 }
 
@@ -288,7 +288,7 @@ export async function revokeCertificate(
     const row = await certificates.lockCertificate(tx, certificateId);
     if (!row) throw notFound('Certificat introuvable.');
     if (row.status === 'revoked') throw conflict('Ce certificat est déjà révoqué.');
-    await tx.exec(
+    await tx.execute(
       `UPDATE certificates SET status = 'revoked', revocation_reason = $2, revoked_at = clock_timestamp(),
          revoked_by = $3 WHERE id = $1`,
       [certificateId, reason, actor.id],
@@ -301,7 +301,7 @@ export async function revokeCertificate(
       [row.user_id],
     );
     if (!stillGraduated) {
-      await tx.exec(
+      await tx.execute(
         `UPDATE users SET academic_status = CASE
              WHEN EXISTS (SELECT 1 FROM enrollments WHERE user_id = $1 AND track = 'certified' AND status <> 'archived')
                THEN 'etudiant_admis'
@@ -466,7 +466,10 @@ export async function issueAttendanceCertificate(
   program: ProgramRow,
   settings: Settings,
 ): Promise<{ row: CertificateViewRow; issued: boolean }> {
-  await tx.exec('SELECT id FROM enrollments WHERE user_id = $1 AND program_id = $2 FOR UPDATE', [userId, program.id]);
+  await tx.execute('SELECT id FROM enrollments WHERE user_id = $1 AND program_id = $2 FOR UPDATE', [
+    userId,
+    program.id,
+  ]);
   const conditions = await attendanceCertificateConditions(tx, userId, program);
   if (!conditions.granted) {
     const refusal: AttendanceCertificateRefusal = conditions.refusal ?? 'not_enrolled';

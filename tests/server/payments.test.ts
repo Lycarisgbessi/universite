@@ -338,7 +338,7 @@ describe('commandes de règlement', () => {
     });
 
     const staleOrder = await cardOrder(client, program.id);
-    await server.db.exec("UPDATE payment_orders SET expires_at = now() - interval '1 minute' WHERE public_id = $1", [
+    await server.db.execute("UPDATE payment_orders SET expires_at = now() - interval '1 minute' WHERE public_id = $1", [
       staleOrder.publicId,
     ]);
     const listing = await client.get('/api/me/orders');
@@ -426,7 +426,7 @@ describe('commandes de règlement', () => {
     });
     expect((await client.post('/api/me/orders', card(program.id, 'application_fee'))).status).toBe(409);
 
-    await server.db.exec("UPDATE admissions SET status = 'validated'");
+    await server.db.execute("UPDATE admissions SET status = 'validated'");
     expect((await client.post('/api/me/orders', tuition)).status).toBe(400);
 
     const registration = await cardOrder(client, program.id, { purpose: 'registration_fee' });
@@ -452,7 +452,9 @@ describe('commandes de règlement', () => {
 
     // Échéance en retard au-delà du délai de grâce : accès suspendu, puis rétabli après règlement.
     const secondLine = enrollment.installments.find((line) => line.index === 2)!;
-    await server.db.exec("UPDATE installments SET due_at = now() - interval '10 days' WHERE id = $1", [secondLine.id]);
+    await server.db.execute("UPDATE installments SET due_at = now() - interval '10 days' WHERE id = $1", [
+      secondLine.id,
+    ]);
     expect(await sweepEnrollmentBlocking(server.db, DEFAULT_SETTINGS)).toEqual({ blocked: 1, unblocked: 0 });
     expect((await myEnrollments(client))[0]).toMatchObject({
       status: 'blocked_payment',
@@ -486,7 +488,7 @@ describe('commandes de règlement', () => {
     const client = await sessionFor(server, (await createUser(server.db)).id);
 
     const stale = await cardOrder(client, program.id);
-    await server.db.exec("UPDATE payment_orders SET expires_at = now() - interval '1 hour' WHERE public_id = $1", [
+    await server.db.execute("UPDATE payment_orders SET expires_at = now() - interval '1 hour' WHERE public_id = $1", [
       stale.publicId,
     ]);
     // La commande dépassée est fermée : une nouvelle commande peut être créée et réglée.

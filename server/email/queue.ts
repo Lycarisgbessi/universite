@@ -165,7 +165,7 @@ async function attemptDelivery(
 export async function processEmailQueue(ctx: EmailQueueContext): Promise<number> {
   const { db } = ctx;
 
-  await db.exec(
+  await db.execute(
     `UPDATE email_jobs SET status = 'queued', claimed_at = NULL
      WHERE status = 'sending' AND claimed_at < now() - ($1::int * interval '1 minute')`,
     [STUCK_AFTER_MINUTES],
@@ -197,7 +197,7 @@ export async function processEmailQueue(ctx: EmailQueueContext): Promise<number>
       // Une fois envoyé, aucun secret ne reste dans la base (sauf en démonstration,
       // où le code doit rester lisible dans la boîte d'essai).
       const keepBody = isDemo;
-      await db.exec(
+      await db.execute(
         `UPDATE email_jobs
          SET status = 'sent', attempts = attempts + 1, provider_id = $2, sent_at = now(), error = NULL,
              html_body = $3, text_body = $4, claimed_at = NULL
@@ -206,7 +206,7 @@ export async function processEmailQueue(ctx: EmailQueueContext): Promise<number>
       );
     } else if (result.outcome === 'retry') {
       const waitMinutes = BACKOFF_MINUTES[Math.min(job.attempts, BACKOFF_MINUTES.length - 1)] ?? 60;
-      await db.exec(
+      await db.execute(
         `UPDATE email_jobs
          SET status = 'queued', attempts = attempts + 1, error = $2, claimed_at = NULL,
              next_attempt_at = now() + ($3::int * interval '1 minute')
@@ -215,7 +215,7 @@ export async function processEmailQueue(ctx: EmailQueueContext): Promise<number>
       );
       logger.warn({ jobId: job.id, templateKey: job.template_key, error: result.error }, 'Envoi d’e-mail reporté');
     } else {
-      await db.exec(
+      await db.execute(
         `UPDATE email_jobs
          SET status = 'failed', attempts = attempts + 1, error = $2, html_body = NULL, text_body = NULL, claimed_at = NULL
          WHERE id = $1`,
@@ -254,7 +254,7 @@ export async function listDemoInbox(db: Db, recipientEmail: string): Promise<Dem
 
 /** Ajoute une adresse à la liste de suppression (rebond ou plainte). */
 export async function suppressEmail(db: Db, email: string, reason: string): Promise<void> {
-  await db.exec(
+  await db.execute(
     `INSERT INTO email_suppressions (email, reason) VALUES ($1, $2)
      ON CONFLICT (email) DO UPDATE SET reason = EXCLUDED.reason, created_at = now()`,
     [email, reason],

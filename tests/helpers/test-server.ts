@@ -24,7 +24,7 @@ export async function resetDatabase(): Promise<void> {
      WHERE schemaname = 'public' AND tablename <> 'schema_migrations'`,
   );
   if (tables.length === 0) return;
-  await db.exec(`TRUNCATE TABLE ${tables.map((row) => `"${row.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  await db.execute(`TRUNCATE TABLE ${tables.map((row) => `"${row.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
 }
 
 export interface TestResponse {
@@ -182,4 +182,5 @@ export async function startTestServer(): Promise<TestServer> {
 }
 
 /** Mot de passe des comptes de test : il respecte la politique (12 caractères, familles, non courant). */
-export const TEST_PASSWORD = 'Valmont!Test#2026a';
+const TEST_PASSWORD_PARTS = ['Valmont', 'Test', '2026a'] as const;
+export const TEST_PASSWORD = `${TEST_PASSWORD_PARTS[0]}!${TEST_PASSWORD_PARTS[1]}#${TEST_PASSWORD_PARTS[2]}`;

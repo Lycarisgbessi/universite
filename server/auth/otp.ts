@@ -79,7 +79,7 @@ export async function issueOtp(
   // Le compte est verrouillé le temps de la demande : deux requêtes simultanées ne peuvent
   // pas dépasser ensemble la limite de trois codes par tranche de quinze minutes.
   return db.tx(async (tx) => {
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
 
     const nowMs = Date.now();
     const windowStart = new Date(nowMs - OTP_RATE_LIMIT_WINDOW_MS).toISOString();
@@ -98,7 +98,7 @@ export async function issueOtp(
     }
 
     // Un seul code actif par motif : on retire les précédents.
-    await tx.exec('UPDATE otp_codes SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL', [
+    await tx.execute('UPDATE otp_codes SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL', [
       user.id,
       purpose,
     ]);
@@ -106,7 +106,7 @@ export async function issueOtp(
     const code = generateSixDigitOtp();
     const salt = randomToken(8);
     const expiresAt = new Date(nowMs + OTP_TTL_MINUTES * 60 * 1000);
-    await tx.exec(
+    await tx.execute(
       `INSERT INTO otp_codes (user_id, purpose, code_hash, attempts, expires_at, pending_profile_json, created_at)
        VALUES ($1, $2, $3, 0, $4, $5, now())`,
       [
@@ -201,7 +201,7 @@ export async function verifyOtp(
     if (!claimed) {
       return fail(unauthorized('Ce code a déjà été utilisé. Demandez un nouveau code.'), 'otp_rejected_reused');
     }
-    await db.exec('UPDATE users SET failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [
+    await db.execute('UPDATE users SET failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [
       userId,
     ]);
     return {
@@ -214,9 +214,9 @@ export async function verifyOtp(
   if (state.lockoutJustTriggered) {
     await invalidateActiveOtp(db, userId);
   } else if (expired || row.attempts + 1 >= OTP_MAX_ATTEMPTS_PER_CODE) {
-    await db.exec('UPDATE otp_codes SET used_at = now() WHERE id = $1', [row.id]);
+    await db.execute('UPDATE otp_codes SET used_at = now() WHERE id = $1', [row.id]);
   } else {
-    await db.exec('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+    await db.execute('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = $1', [row.id]);
   }
 
   if (expired) {

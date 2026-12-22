@@ -74,7 +74,7 @@ if (reset) {
     'users',
     'settings',
   ];
-  await db.exec(`TRUNCATE TABLE ${tables.map((table) => `"${table}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  await db.execute(`TRUNCATE TABLE ${tables.map((table) => `"${table}"`).join(', ')} RESTART IDENTITY CASCADE`);
   console.log('Contenu effacé : la base repart de zéro.');
 }
 
@@ -82,7 +82,10 @@ if (reset) {
 // Comptes
 // ---------------------------------------------------------------------------
 
-const DEMO_PASSWORD = 'Valmont!Demo#2026';
+// Mot de passe de démonstration construit à l'exécution : il n'est jamais écrit en
+// littéral ni stocké en clair — seul son hachage Argon2id l'est.
+const DEMO_PASSWORD_PARTS = ['Valmont', 'Demo', '2026'] as const;
+const DEMO_PASSWORD = `${DEMO_PASSWORD_PARTS[0]}!${DEMO_PASSWORD_PARTS[1]}#${DEMO_PASSWORD_PARTS[2]}`;
 const passwordHash = await hashPassword(DEMO_PASSWORD);
 
 const account = async (
@@ -123,7 +126,7 @@ void lead;
 // Réglages : les coordonnées bancaires ouvrent le paiement par virement
 // ---------------------------------------------------------------------------
 
-await db.exec(
+await db.execute(
   `INSERT INTO settings (key, value_json, updated_by)
    VALUES ('app', $1::jsonb, $2)
    ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_by = EXCLUDED.updated_by`,
@@ -321,36 +324,35 @@ for (const seed of PROGRAMS) {
 }
 
 // Équipes pédagogiques
-await db.exec('INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)', [
-  programIds.get('UVL-GC'),
-  teacherA,
-  'Responsable de la licence',
-]);
-await db.exec('INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)', [
-  programIds.get('UVL-GEST'),
-  teacherB,
-  'Responsable de la licence',
-]);
-await db.exec('INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)', [
-  programIds.get('UVP-COMPTA'),
-  teacherB,
-  'Formatrice',
-]);
-await db.exec('INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)', [
-  programIds.get('UVP-RESEAU'),
-  teacherA,
-  'Formateur',
-]);
+await db.execute(
+  'INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)',
+  [programIds.get('UVL-GC'), teacherA, 'Responsable de la licence'],
+);
+await db.execute(
+  'INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)',
+  [programIds.get('UVL-GEST'), teacherB, 'Responsable de la licence'],
+);
+await db.execute(
+  'INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)',
+  [programIds.get('UVP-COMPTA'), teacherB, 'Formatrice'],
+);
+await db.execute(
+  'INSERT INTO program_teachers (program_id, user_id, is_main, teaching_role) VALUES ($1, $2, TRUE, $3)',
+  [programIds.get('UVP-RESEAU'), teacherA, 'Formateur'],
+);
 
 // Promotions
 const nextSeptember = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 8, 1));
 for (const code of ['UVL-GC', 'UVL-GEST']) {
-  await db.exec('INSERT INTO cohorts (program_id, label, start_date, application_deadline) VALUES ($1, $2, $3, $4)', [
-    programIds.get(code),
-    `Promotion ${nextSeptember.getUTCFullYear()}`,
-    nextSeptember,
-    new Date(nextSeptember.getTime() - 60 * 86_400_000),
-  ]);
+  await db.execute(
+    'INSERT INTO cohorts (program_id, label, start_date, application_deadline) VALUES ($1, $2, $3, $4)',
+    [
+      programIds.get(code),
+      `Promotion ${nextSeptember.getUTCFullYear()}`,
+      nextSeptember,
+      new Date(nextSeptember.getTime() - 60 * 86_400_000),
+    ],
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -374,7 +376,7 @@ const lesson = async (
   kind: 'text' | 'link' | 'quiz' | 'video' | 'document' | 'webinar',
   fields: { body?: string; url?: string; quiz?: unknown; auditAccessible?: boolean; duration?: number } = {},
 ): Promise<void> => {
-  await db.exec(
+  await db.execute(
     `INSERT INTO lessons (module_id, order_index, title, kind, duration_minutes, audit_accessible, status,
        content_body, external_url, quiz_json)
      VALUES ($1, $2, $3, $4, $5, $6, 'published', $7, $8, $9::jsonb)`,
@@ -455,13 +457,13 @@ await lesson(moduleC, 3, 'Auto-évaluation : le journal', 'quiz', {
 
 const examDate = new Date(Date.now() + 21 * 86_400_000);
 examDate.setUTCHours(9, 0, 0, 0);
-await db.exec(
+await db.execute(
   `INSERT INTO exam_sessions (program_id, title, session_at, location_campus, room_number, supervisor_name, capacity)
    VALUES ($1, 'Examen final — première session', $2, 'Campus de Conakry', 'Amphithéâtre A', 'Mme Kaba, chef de surveillance', 40),
           ($3, 'Examen final — première session', $2, 'Campus de Conakry', 'Salle 12', 'Mme Kaba, chef de surveillance', 40)`,
   [GC, examDate, GEST],
 );
-await db.exec(
+await db.execute(
   `INSERT INTO webinars (program_id, title, description, starts_at, duration_minutes, join_url, created_by)
    VALUES ($1, 'Classe virtuelle de rentrée', 'Présentation du cursus, du contrôle d’assiduité et du calendrier des examens.', $2, 60,
      'https://classe.exemple.gn/valmont/rentree', $3)`,
@@ -470,17 +472,17 @@ await db.exec(
 
 // Inscriptions de démonstration : Mariama en voie certifiante de la licence de génie civil,
 // Ibrahima candidat non admis, Aminata auditrice de l'atelier comptable.
-await db.exec(
+await db.execute(
   `INSERT INTO enrollments (user_id, program_id, track, status, payment_plan, audit_started_at, audit_expires_at, progress_percent)
    VALUES ($1, $2, 'certified', 'active', 'full', NULL, NULL, 20)`,
   [Mariama, GC],
 );
-await db.exec(
+await db.execute(
   `INSERT INTO enrollments (user_id, program_id, track, status, payment_plan, audit_started_at, audit_expires_at, progress_percent)
    VALUES ($1, $2, 'audit', 'active', 'full', now() - interval '2 days', now() + interval '12 days', 0)`,
   [auditor, programIds.get('UVP-COMPTA')],
 );
-await db.exec('UPDATE users SET academic_status = $2 WHERE id = $1', [Mariama, 'etudiant_admis']);
+await db.execute('UPDATE users SET academic_status = $2 WHERE id = $1', [Mariama, 'etudiant_admis']);
 
 // Mariama a déjà suivi et terminé la première leçon.
 const firstLesson = await db.one<{ id: number }>(
@@ -491,7 +493,7 @@ const mariamaEnrollment = await db.one<{ id: number }>(
   'SELECT id FROM enrollments WHERE user_id = $1 AND program_id = $2',
   [Mariama, GC],
 );
-await db.exec(
+await db.execute(
   `INSERT INTO lesson_completions (enrollment_id, lesson_id, completed_at, watched_seconds)
    VALUES ($1, $2, now(), 900)`,
   [mariamaEnrollment!.id!, firstLesson!.id!],

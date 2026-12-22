@@ -12,3 +12,4 @@ docs/cahier-des-charges.pdf
 .env
 .env.*
 .aistudio
+.mimosa/

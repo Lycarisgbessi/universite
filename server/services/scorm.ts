@@ -174,7 +174,7 @@ export async function deleteScormPackage(db: Db, packageId: number): Promise<voi
   const row = await contentRepo.findScormPackage(db, packageId);
   if (!row) throw notFound('Contenu SCORM introuvable.');
   if (row.module_id) throw badRequest('Ce contenu est attaché à un module : détachez-le d’abord.');
-  await db.exec('DELETE FROM scorm_packages WHERE id = $1', [packageId]);
+  await db.execute('DELETE FROM scorm_packages WHERE id = $1', [packageId]);
   await fs.promises.rm(dataPath(SCORM_DIR(packageId)), { recursive: true, force: true });
 }
 

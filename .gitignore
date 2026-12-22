@@ -9,3 +9,6 @@ test-results/
 .env.*
 !.env.example
 .data/
+
+# Données locales du contrôle sécurité Mimosa
+.mimosa/

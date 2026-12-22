@@ -142,7 +142,7 @@ const register: Handler = async (req, res) => {
     );
     if (!created) throw new Error('Création de compte impossible.');
 
-    await db.exec(
+    await db.execute(
       `INSERT INTO consents (user_id, consent_key, version, granted, ip_address, user_agent)
        VALUES ($1, 'webcam_attendance', $2, TRUE, $3, $4)`,
       [created.id, CONSENT_VERSION, ctx.ip, ctx.userAgent],
@@ -245,7 +245,7 @@ const login: Handler = async (req, res) => {
   }
 
   if (needsRehash) {
-    await db.exec('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [
+    await db.execute('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [
       account.id,
       await hashPassword(input.password),
     ]);
@@ -311,7 +311,7 @@ const verifyCode: Handler = async (req, res) => {
     const profile = result.pendingProfile;
     await db.tx(async (tx) => {
       if (profile && isPendingProfile(profile)) {
-        await tx.exec(
+        await tx.execute(
           `UPDATE users SET first_name = $2, last_name = $3, phone = $4, password_hash = $5, role = $6,
              academic_status = $7, updated_at = now() WHERE id = $1`,
           [
@@ -324,13 +324,13 @@ const verifyCode: Handler = async (req, res) => {
             profile.role === 'auditor' ? 'auditeur' : 'prospect',
           ],
         );
-        await tx.exec(
+        await tx.execute(
           `INSERT INTO consents (user_id, consent_key, version, granted, ip_address, user_agent)
            VALUES ($1, 'webcam_attendance', $2, TRUE, $3, $4)`,
           [account.id, CONSENT_VERSION, ctx.ip, ctx.userAgent],
         );
       }
-      await tx.exec('UPDATE users SET email_verified = TRUE, updated_at = now() WHERE id = $1', [account.id]);
+      await tx.execute('UPDATE users SET email_verified = TRUE, updated_at = now() WHERE id = $1', [account.id]);
     });
     const refreshed = await findAccount(db, account.email);
     if (refreshed) updated = refreshed;
@@ -470,7 +470,7 @@ const resetPassword: Handler = async (req, res) => {
   await db.tx(async (tx) => {
     // Un code reçu à cette adresse et accepté prouve qu'elle appartient bien à son titulaire :
     // c'est ce qui active un compte ouvert par l'administration sur simple invitation.
-    await tx.exec(
+    await tx.execute(
       `UPDATE users SET password_hash = $2, email_verified = TRUE, failed_attempts = 0, locked_until = NULL,
          updated_at = now() WHERE id = $1`,
       [account.id, passwordHash],

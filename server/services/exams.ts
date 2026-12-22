@@ -469,7 +469,7 @@ export async function updateExamSession(
     if (Object.keys(values).length === 0) return;
 
     const columns = Object.keys(values);
-    await tx.exec(
+    await tx.execute(
       `UPDATE exam_sessions SET ${columns.map((column, index) => `"${column}" = $${index + 1}`).join(', ')}
        WHERE id = $${columns.length + 1}`,
       [...Object.values(values), sessionId],
@@ -487,7 +487,7 @@ export async function updateExamSession(
     // Date ou lieu modifiés : chaque inscrit est convoqué à nouveau, et les relances repartent.
     const sessionAt = (values.session_at as Date | undefined) ?? row.session_at;
     const stage = nextExamReminderStage(reminderDaysDescending(settings.examSummonDays), sessionAt);
-    const resummoned = await tx.exec(
+    const resummoned = await tx.execute(
       `UPDATE exam_registrations SET summoned_at = clock_timestamp(), reminder_stage = $2
        WHERE exam_session_id = $1 AND status = 'registered'`,
       [sessionId, stage],
@@ -535,12 +535,12 @@ export async function setExamSessionStatus(
       for (const registration of await exams.listSummonedRegistrations(tx, sessionId)) {
         if (registration.status === 'registered') await sendExamCancellation(tx, registration, settings);
       }
-      await tx.exec(
+      await tx.execute(
         `UPDATE exam_registrations SET status = 'cancelled' WHERE exam_session_id = $1 AND status <> 'cancelled'`,
         [sessionId],
       );
     }
-    await tx.exec('UPDATE exam_sessions SET status = $2 WHERE id = $1', [sessionId, status]);
+    await tx.execute('UPDATE exam_sessions SET status = $2 WHERE id = $1', [sessionId, status]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'exam_session_status',
@@ -726,7 +726,7 @@ async function registerCandidate(
     let registrationId: number;
     if (existing) {
       // Une inscription annulée reprend sa ligne : il n'y a qu'une ligne par candidat et par session.
-      await tx.exec(
+      await tx.execute(
         `UPDATE exam_registrations SET status = 'registered', convocation_number = $2, reminder_stage = $3,
            summoned_at = clock_timestamp(), attendance_signed = FALSE, signed_by = NULL
          WHERE id = $1`,
@@ -805,7 +805,7 @@ export async function cancelRegistration(db: Db, actor: ExamActor, sessionId: nu
     if (row.status !== 'registered') {
       throw conflict('Cette inscription a une présence ou une note constatée : elle ne s’annule plus.');
     }
-    await tx.exec(`UPDATE exam_registrations SET status = 'cancelled' WHERE id = $1`, [row.id]);
+    await tx.execute(`UPDATE exam_registrations SET status = 'cancelled' WHERE id = $1`, [row.id]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'exam_registration_cancelled_by_staff',
@@ -850,9 +850,9 @@ export async function recordAttendance(
     for (const row of rows) {
       const isAbsent = absent.has(row.user_id);
       if (isAbsent) {
-        await tx.exec(`UPDATE exam_registrations SET status = 'absent' WHERE id = $1`, [row.id]);
+        await tx.execute(`UPDATE exam_registrations SET status = 'absent' WHERE id = $1`, [row.id]);
       } else {
-        await tx.exec(
+        await tx.execute(
           `UPDATE exam_registrations SET status = 'registered', attendance_signed = TRUE, signed_by = $2 WHERE id = $1`,
           [row.id, actor.id],
         );
@@ -902,7 +902,7 @@ export async function gradeRegistration(
     if (current.status === 'validated') throw conflict('Cette évaluation est validée : sa note ne se modifie plus.');
     if (current.status === 'absent') throw conflict('Un candidat absent ne peut pas être noté.');
     if (!current.attendance_signed) throw conflict('La présence de ce candidat n’est pas constatée.');
-    await tx.exec(
+    await tx.execute(
       `UPDATE exam_registrations SET status = 'graded', score_over_20 = $2, teacher_comment = $3,
          graded_by = $4, graded_at = clock_timestamp() WHERE id = $1`,
       [registrationId, score, input.comment, actor.id],
@@ -939,7 +939,7 @@ export async function publishResults(db: Db, actor: ExamActor, sessionId: number
         count: ungraded.length,
       });
     }
-    await tx.exec('UPDATE exam_sessions SET results_published_at = clock_timestamp() WHERE id = $1', [sessionId]);
+    await tx.execute('UPDATE exam_sessions SET results_published_at = clock_timestamp() WHERE id = $1', [sessionId]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'exam_results_published',
@@ -1036,13 +1036,13 @@ export async function validateRegistration(
     const certificate = settings.certificateAutoIssue
       ? await deliverCertificate(tx, row, readiness.attendancePercent, score, actor.id, settings)
       : null;
-    await tx.exec(
+    await tx.execute(
       `UPDATE exam_registrations SET status = 'validated', admin_validated_at = clock_timestamp(),
          admin_validated_by = $2, certificate_id = $3 WHERE id = $1`,
       [registrationId, actor.id, certificate?.id ?? null],
     );
     // Document obtenu : les autres inscriptions de ce compte à la même formation n'ont plus d'objet.
-    await tx.exec(
+    await tx.execute(
       `UPDATE exam_registrations SET status = 'cancelled'
        WHERE user_id = $1 AND program_id = $2 AND id <> $3 AND status = 'registered'`,
       [row.user_id, row.program_id, registrationId],
@@ -1094,7 +1094,10 @@ export async function issueCertificateFor(db: Db, actor: ExamActor, registration
       actor.id,
       settings,
     );
-    await tx.exec('UPDATE exam_registrations SET certificate_id = $2 WHERE id = $1', [registrationId, certificate.id]);
+    await tx.execute('UPDATE exam_registrations SET certificate_id = $2 WHERE id = $1', [
+      registrationId,
+      certificate.id,
+    ]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'certificate_issued_manually',
@@ -1198,7 +1201,7 @@ export async function cancelSelfRegistration(db: Db, actor: ExamActor, sessionId
     if (row.status !== 'registered') {
       throw conflict('Votre présence est déjà constatée : l’inscription ne s’annule plus.');
     }
-    await tx.exec(`UPDATE exam_registrations SET status = 'cancelled' WHERE id = $1`, [row.id]);
+    await tx.execute(`UPDATE exam_registrations SET status = 'cancelled' WHERE id = $1`, [row.id]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'exam_registration_cancelled',

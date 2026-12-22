@@ -128,7 +128,7 @@ describe('file d’envoi des e-mails', () => {
   });
 
   it('remet en file un message resté bloqué en cours d’envoi', async () => {
-    await server.db.exec(
+    await server.db.execute(
       `INSERT INTO email_jobs (recipient_email, template_key, subject, html_body, status, claimed_at)
        VALUES ('bloque@exemple.gn', 'welcome', 'Sujet', '<p>Texte</p>', 'sending', now() - interval '30 minutes')`,
     );

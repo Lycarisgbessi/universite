@@ -188,9 +188,9 @@ export function updateProgramRow(db: Db, id: number, values: Record<string, unkn
 
 /** Remplace la liste des enseignants d'une formation ; le premier cité est l'enseignant principal. */
 export async function replaceProgramTeachers(db: Db, programId: number, teacherIds: number[]): Promise<void> {
-  await db.exec('DELETE FROM program_teachers WHERE program_id = $1', [programId]);
+  await db.execute('DELETE FROM program_teachers WHERE program_id = $1', [programId]);
   for (const [index, userId] of [...new Set(teacherIds)].entries()) {
-    await db.exec(
+    await db.execute(
       `INSERT INTO program_teachers (program_id, user_id, is_main, sort_order, teaching_role)
        VALUES ($1, $2, $3, $4, '')`,
       [programId, userId, index === 0, index],
@@ -240,7 +240,7 @@ export function insertCohort(
 }
 
 export async function deleteCohort(db: Db, programId: number, cohortId: number): Promise<boolean> {
-  const result = await db.exec('DELETE FROM cohorts WHERE id = $1 AND program_id = $2', [cohortId, programId]);
+  const result = await db.execute('DELETE FROM cohorts WHERE id = $1 AND program_id = $2', [cohortId, programId]);
   return (result.rowCount ?? 0) > 0;
 }
 

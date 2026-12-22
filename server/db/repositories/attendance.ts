@@ -76,7 +76,7 @@ export function insertEvent(
   kind: string,
   details: Record<string, unknown> = {},
 ): Promise<unknown> {
-  return db.exec(
+  return db.execute(
     `INSERT INTO attendance_events (attendance_session_id, kind, at, payload_json)
      VALUES ($1, $2, clock_timestamp(), $3::jsonb)`,
     [sessionId, kind, JSON.stringify(details)],

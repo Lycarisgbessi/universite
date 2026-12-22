@@ -247,7 +247,7 @@ export async function sendExamReminders(db: Db, settings: Settings, now: Date = 
         // Revérifié sous verrou : le temps a pu passer, ou l'inscription a pu changer.
         const target = nextExamReminderStage(days, row.session_at, now);
         if (target <= row.reminder_stage) return false;
-        await tx.exec('UPDATE exam_registrations SET reminder_stage = $2 WHERE id = $1', [id, target]);
+        await tx.execute('UPDATE exam_registrations SET reminder_stage = $2 WHERE id = $1', [id, target]);
         const when = daysUntil(row.session_at, now);
         await queueExamMail(tx, candidateOf(row), 'exam_summons', {
           title: `Rappel : votre examen a lieu ${when === 1 ? 'demain' : `dans ${when} jours`}`,

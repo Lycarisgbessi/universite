@@ -50,7 +50,7 @@ export async function startAuditEnrollment(db: Db, userId: number, program: Prog
   const now = Date.now();
   return db.tx(async (tx) => {
     // Les inscriptions d'un même compte sont créées l'une après l'autre.
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
     if (await enrollments.findEnrollment(tx, userId, program.id)) {
       throw conflict('Vous êtes déjà inscrit à cette formation.');
     }
@@ -64,7 +64,7 @@ export async function startAuditEnrollment(db: Db, userId: number, program: Prog
       audit_expires_at: new Date(now + program.audit_days * 86_400_000),
       progress_percent: 0,
     });
-    await tx.exec(
+    await tx.execute(
       `UPDATE users SET academic_status = 'auditeur', updated_at = now()
        WHERE id = $1 AND academic_status IN ('prospect', 'candidat')`,
       [userId],
@@ -112,7 +112,7 @@ export async function activateCertifiedEnrollment(
       progress_percent: 0,
     });
   }
-  await tx.exec(
+  await tx.execute(
     `UPDATE users SET academic_status = 'etudiant_admis', updated_at = now()
      WHERE id = $1 AND academic_status IN ('prospect', 'candidat', 'auditeur')`,
     [userId],
@@ -122,7 +122,7 @@ export async function activateCertifiedEnrollment(
 
   if (plan === 'installments') {
     // Un seul échéancier par inscription : tout ancien planning en attente est retiré.
-    await tx.exec("UPDATE installments SET status = 'cancelled' WHERE enrollment_id = $1 AND status = 'pending'", [
+    await tx.execute("UPDATE installments SET status = 'cancelled' WHERE enrollment_id = $1 AND status = 'pending'", [
       enrollment.id,
     ]);
     const schedule = buildInstallmentSchedule(program.price_gnf, Date.now(), settings.installmentsDueDays);
@@ -426,7 +426,7 @@ export async function refreshProgress(tx: Db, enrollmentId: number): Promise<num
   ]);
   const percent = progressOf(row, completed.get(enrollmentId) ?? [], published.get(row.program_id) ?? []);
   if (percent !== row.progress_percent) {
-    await tx.exec('UPDATE enrollments SET progress_percent = $2 WHERE id = $1', [enrollmentId, percent]);
+    await tx.execute('UPDATE enrollments SET progress_percent = $2 WHERE id = $1', [enrollmentId, percent]);
   }
   return percent;
 }

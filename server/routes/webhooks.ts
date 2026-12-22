@@ -97,7 +97,7 @@ const resendWebhook: Handler = async (req, res) => {
     res.json({ received: true, duplicate: true });
     return;
   }
-  await db.exec('UPDATE webhook_events SET processed_at = now() WHERE id = $1', [claimed.id]);
+  await db.execute('UPDATE webhook_events SET processed_at = now() WHERE id = $1', [claimed.id]);
 
   const email = (data?.email ?? '').trim().toLowerCase();
   const bounceType = data?.bounce?.type;

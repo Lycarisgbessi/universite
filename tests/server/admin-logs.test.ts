@@ -74,7 +74,7 @@ describe('journal des actions d’administration', () => {
       details: {},
       ip: '10.0.0.3',
     });
-    await server.db.exec('UPDATE users SET anonymized_at = now() WHERE id = $1', [leadAnonymized.id]);
+    await server.db.execute('UPDATE users SET anonymized_at = now() WHERE id = $1', [leadAnonymized.id]);
 
     // Sans le droit de lecture : rien, même à un autre cadre.
     expect((await teacher.client.get('/api/admin/audit-logs')).status).toBe(403);
@@ -215,12 +215,12 @@ describe('file d’envoi des e-mails', () => {
     const queued = await mail({ recipientEmail: 'b@exemple.gn', templateKey: 'notification', subject: 'À lire' });
     const broken = await mail({ recipientEmail: 'c@exemple.gn', templateKey: 'notification', subject: 'En échec' });
     const done = await mail({ recipientEmail: 'd@exemple.gn', templateKey: 'payment_receipt', subject: 'Reçu' });
-    await server.db.exec(
+    await server.db.execute(
       `UPDATE email_jobs SET status = 'failed', attempts = 5, error = 'RESEND_API_KEY absent : envoi réel impossible.'
        WHERE id = $1`,
       [broken],
     );
-    await server.db.exec(`UPDATE email_jobs SET status = 'sent', sent_at = now() WHERE id = $1`, [done]);
+    await server.db.execute(`UPDATE email_jobs SET status = 'sent', sent_at = now() WHERE id = $1`, [done]);
 
     expect((await finance.client.get('/api/admin/email-jobs')).status).toBe(403);
     expect((await server.client.get('/api/admin/email-jobs')).status).toBe(401);

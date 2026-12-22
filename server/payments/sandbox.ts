@@ -30,12 +30,12 @@ export const sandboxPaymentUrl = (order: Pick<OrderRow, 'public_id'>): string =>
 export async function openSandboxSession(tx: Db, order: OrderRow): Promise<string> {
   if (!sandboxEnabled()) throw new Error('Le prestataire de paiement simulé n’est pas activé.');
   const ref = `sbx_${randomToken(15)}`;
-  await tx.exec("INSERT INTO sandbox_payments (ref, order_id, status, amount_gnf) VALUES ($1, $2, 'pending', $3)", [
+  await tx.execute("INSERT INTO sandbox_payments (ref, order_id, status, amount_gnf) VALUES ($1, $2, 'pending', $3)", [
     ref,
     order.id,
     order.amount_gnf,
   ]);
-  await tx.exec(
+  await tx.execute(
     'UPDATE payment_orders SET provider_ref = $2, provider_session_url = $3, updated_at = now() WHERE id = $1',
     [order.id, ref, sandboxPaymentUrl(order)],
   );

@@ -135,7 +135,7 @@ export async function updateWebinar(
     if (nextStatus === 'completed' && row.recording_media_id === null && input.status === 'completed') {
       throw badRequest('Déposez l’enregistrement pour clôturer un webinaire.');
     }
-    await tx.exec(
+    await tx.execute(
       `UPDATE webinars SET title = $2, description = $3, starts_at = $4, duration_minutes = $5, join_url = $6,
          status = $7, updated_at = now() WHERE id = $1`,
       [
@@ -177,7 +177,7 @@ export async function deleteWebinar(db: Db, actor: WebinarActor, webinarId: numb
     if (!row) throw notFound('Webinaire introuvable.');
     if (row.status !== 'scheduled') throw conflict('Seul un webinaire encore planifié se supprime.');
     if (row.recording_media_id) await deleteMedia(tx, row.recording_media_id);
-    await tx.exec('DELETE FROM webinars WHERE id = $1', [row.id]);
+    await tx.execute('DELETE FROM webinars WHERE id = $1', [row.id]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'webinar_deleted',
@@ -212,7 +212,7 @@ export async function attachRecording(
       metadata: { document: 'webinar_recording', webinarId: row.id },
     });
     const previous = row.recording_media_id;
-    await tx.exec(
+    await tx.execute(
       `UPDATE webinars SET recording_media_id = $2, status = 'completed', updated_at = now() WHERE id = $1`,
       [row.id, media.id],
     );

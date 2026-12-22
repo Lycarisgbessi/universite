@@ -320,7 +320,7 @@ export async function resolveOrderIntent(db: Db, userId: number, input: CreateOr
 
 /** Fait expirer les commandes non réglées dont le délai est dépassé. */
 export async function expireStaleOrders(db: Db): Promise<number> {
-  const result = await db.exec(
+  const result = await db.execute(
     `UPDATE payment_orders SET status = 'expired', updated_at = now()
      WHERE status IN ('pending', 'processing', 'awaiting_transfer') AND expires_at < now()`,
   );
@@ -378,7 +378,7 @@ export async function createOrder(db: Db, payerId: number, input: CreateOrderInp
 
   const created = await db.tx(async (tx) => {
     // Les opérations financières d'un même compte sont traitées l'une après l'autre.
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [payerId]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [payerId]);
     const intent = await resolveOrderIntent(tx, payerId, input);
     const open = await findOpenOrder(tx, payerId, intent);
     if (open) return { order: open, reused: true };
@@ -418,7 +418,7 @@ export async function createOrder(db: Db, payerId: number, input: CreateOrderInp
       { jsonColumns: ['metadata_json'] },
     );
     if (intent.installment) {
-      await tx.exec('UPDATE installments SET invoice_id = $2 WHERE id = $1', [intent.installment.id, invoice.id]);
+      await tx.execute('UPDATE installments SET invoice_id = $2 WHERE id = $1', [intent.installment.id, invoice.id]);
     }
     if (!isTransfer && provider === 'sandbox') await openSandboxSession(tx, order);
     // La page de règlement a été ouverte chez le prestataire simulé : la commande est relue avec
@@ -487,7 +487,7 @@ export async function closeOrder(
   orderId: number,
   status: 'failed' | 'cancelled' | 'expired',
 ): Promise<boolean> {
-  const result = await db.exec(
+  const result = await db.execute(
     `UPDATE payment_orders SET status = $2, updated_at = now()
      WHERE id = $1 AND status IN ('pending', 'processing', 'awaiting_transfer')`,
     [orderId, status],
@@ -544,7 +544,7 @@ async function applyPaymentEffect(
       const admission = (await admissionOf()) ?? (await openAdmission(tx, order.user_id, order.program_id));
       if (!admission || admission.user_id !== order.user_id) return 'dossier d’admission introuvable';
       if (admission.application_fee_paid) return 'frais de dossier déjà acquittés';
-      await tx.exec('UPDATE admissions SET application_fee_paid = TRUE, updated_at = now() WHERE id = $1', [
+      await tx.execute('UPDATE admissions SET application_fee_paid = TRUE, updated_at = now() WHERE id = $1', [
         admission.id,
       ]);
       return null;
@@ -554,7 +554,7 @@ async function applyPaymentEffect(
       if (!admission || admission.user_id !== order.user_id) return 'dossier d’admission introuvable';
       if (admission.status !== 'validated') return 'dossier d’admission non validé';
       if (admission.registration_fee_paid) return 'frais d’inscription déjà acquittés';
-      await tx.exec('UPDATE admissions SET registration_fee_paid = TRUE, updated_at = now() WHERE id = $1', [
+      await tx.execute('UPDATE admissions SET registration_fee_paid = TRUE, updated_at = now() WHERE id = $1', [
         admission.id,
       ]);
       return null;
@@ -580,7 +580,7 @@ async function applyPaymentEffect(
     }
     case 'installment': {
       if (!order.installment_id) return 'échéance inconnue';
-      const result = await tx.exec(
+      const result = await tx.execute(
         "UPDATE installments SET status = 'paid', paid_at = now(), payment_id = $2 WHERE id = $1 AND status = 'pending'",
         [order.installment_id, paymentId],
       );
@@ -627,12 +627,12 @@ export async function confirmOrder(db: Db, orderId: number, input: ConfirmationI
       received_at: input.receivedAt ?? new Date(),
       confirmed_by: input.confirmedBy ?? null,
     });
-    await tx.exec(
+    await tx.execute(
       `UPDATE payment_orders SET status = 'paid', paid_at = now(), provider_ref = COALESCE(provider_ref, $2),
          updated_at = now() WHERE id = $1`,
       [orderId, input.providerTxnId],
     );
-    await tx.exec(
+    await tx.execute(
       `UPDATE invoices SET paid_amount_gnf = paid_amount_gnf + $2,
          status = CASE WHEN paid_amount_gnf + $2 >= total_amount_gnf THEN 'paid' ELSE status END
      WHERE id = $1`,
@@ -648,7 +648,7 @@ export async function confirmOrder(db: Db, orderId: number, input: ConfirmationI
         return 'erreur lors de l’application du règlement';
       });
     if (reviewReason) {
-      await tx.exec(
+      await tx.execute(
         'UPDATE payment_orders SET metadata_json = metadata_json || $2::jsonb, updated_at = now() WHERE id = $1',
         [orderId, JSON.stringify({ needsReview: true, reviewReason })],
       );
@@ -698,7 +698,7 @@ export async function invalidateInvoicePdf(db: Db, invoiceId: number): Promise<v
   ]);
   if (!invoice?.pdf_media_id) return;
   await deleteMedia(db, invoice.pdf_media_id);
-  await db.exec('UPDATE invoices SET pdf_media_id = NULL WHERE id = $1', [invoiceId]);
+  await db.execute('UPDATE invoices SET pdf_media_id = NULL WHERE id = $1', [invoiceId]);
 }
 
 /** Documents PDF et accusé de réception, après l'encaissement. */
@@ -787,7 +787,7 @@ export async function ensurePaymentDocuments(
       metadata: { document: 'receipt', paymentId },
     });
     receiptMediaId = media.id;
-    await db.exec('UPDATE payments SET receipt_media_id = $2 WHERE id = $1', [payment.id, media.id]);
+    await db.execute('UPDATE payments SET receipt_media_id = $2 WHERE id = $1', [payment.id, media.id]);
   }
 
   let invoiceMediaId = invoice.pdf_media_id;
@@ -843,7 +843,7 @@ async function renderAndStoreInvoice(db: Db, input: InvoiceRenderInput): Promise
     buffer: pdf,
     metadata: { document: 'invoice', invoiceId: invoice.id },
   });
-  await db.exec('UPDATE invoices SET pdf_media_id = $2 WHERE id = $1', [invoice.id, media.id]);
+  await db.execute('UPDATE invoices SET pdf_media_id = $2 WHERE id = $1', [invoice.id, media.id]);
   return media.id;
 }
 

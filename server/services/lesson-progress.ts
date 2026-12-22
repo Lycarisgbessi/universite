@@ -59,8 +59,8 @@ async function recordCompletion(db: Db, context: LessonContext): Promise<Progres
   const enrollment = enrollmentOf(context);
   return db.tx(async (tx) => {
     // Les validations d'un même compte sont traitées l'une après l'autre.
-    await tx.exec('SELECT id FROM enrollments WHERE id = $1 FOR UPDATE', [enrollment.id]);
-    await tx.exec(
+    await tx.execute('SELECT id FROM enrollments WHERE id = $1 FOR UPDATE', [enrollment.id]);
+    await tx.execute(
       `INSERT INTO lesson_completions (enrollment_id, lesson_id, watched_seconds)
        VALUES ($1, $2, $3) ON CONFLICT (enrollment_id, lesson_id) DO NOTHING`,
       [enrollment.id, context.lesson.id, context.watchedSeconds],
@@ -139,7 +139,7 @@ export async function submitQuizAttempt(
 
   const graded = gradeQuiz(quiz, submission.answers);
   const saved = await db.tx(async (tx) => {
-    await tx.exec('SELECT id FROM enrollments WHERE id = $1 FOR UPDATE', [enrollment.id]);
+    await tx.execute('SELECT id FROM enrollments WHERE id = $1 FOR UPDATE', [enrollment.id]);
     const attempt = await insertRow<{ id: number }>(
       tx,
       'quiz_attempts',
@@ -153,7 +153,7 @@ export async function submitQuizAttempt(
       },
       { jsonColumns: ['answers_json'], returning: 'id' },
     );
-    await tx.exec(
+    await tx.execute(
       `INSERT INTO lesson_completions (enrollment_id, lesson_id, watched_seconds)
        VALUES ($1, $2, 0) ON CONFLICT (enrollment_id, lesson_id) DO NOTHING`,
       [enrollment.id, context.lesson.id],

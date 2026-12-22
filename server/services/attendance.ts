@@ -170,7 +170,7 @@ async function failUnansweredChallenges(
     [sessionId, options.all ?? false],
   );
   if (failed.length === 0) return 0;
-  await tx.exec(
+  await tx.execute(
     `UPDATE attendance_sessions
      SET challenges_failed = challenges_failed + $2::int, verified_upto_seconds = watched_seconds,
          next_challenge_at = CASE WHEN $3::int IS NULL THEN next_challenge_at
@@ -212,7 +212,7 @@ async function issueChallengeIfDue(tx: Db, sessionId: number): Promise<Attendanc
 
 /** Fixe l'échéance du prochain contrôle de présence. */
 const scheduleNextChallenge = (tx: Db, sessionId: number, delaySeconds: number): Promise<unknown> =>
-  tx.exec(
+  tx.execute(
     `UPDATE attendance_sessions SET next_challenge_at = clock_timestamp() + ($2::int * interval '1 second')
      WHERE id = $1`,
     [sessionId, delaySeconds],
@@ -272,12 +272,12 @@ export async function startAttendanceSession(
 
   const started = await db.tx(async (tx) => {
     // Une seule séance ouverte à la fois par compte et par leçon, même lors de deux clics simultanés.
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
     let session = await repo.openSession(tx, user.id, lessonId);
     if (session) {
       // Séance reprise après un long silence : l'absence n'est pas du suivi, et la présence est
       // contrôlée à nouveau avant que le temps compte.
-      await tx.exec(
+      await tx.execute(
         `UPDATE attendance_sessions
          SET last_heartbeat_at = clock_timestamp(), last_credit_at = clock_timestamp(),
              signals_json = $3::jsonb, next_challenge_at = clock_timestamp()
@@ -341,7 +341,7 @@ export async function heartbeatAttendance(
 
   const beat = await db.tx(async (tx) => {
     // Les signaux d'un même compte sont traités l'un après l'autre.
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
     const current = await repo.lockSession(tx, sessionId);
     if (!current || current.status !== 'in_progress') return null;
 
@@ -420,7 +420,7 @@ export async function endAttendanceSession(
   const tracking = await trackingOfSession(db, session);
 
   const ended = await db.tx(async (tx) => {
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
     const current = await repo.lockSession(tx, sessionId);
     if (!current || current.status !== 'in_progress') return null;
     return closeSession(tx, sessionId, 'user');
@@ -456,7 +456,7 @@ export async function respondToChallenge(
   const settings = await getSettings(db);
 
   const outcome = await db.tx(async (tx): Promise<ChallengeOutcome> => {
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
     const current = await repo.lockSession(tx, session.id);
     if (!current || current.status !== 'in_progress') return { kind: 'closed' };
     const locked = await tx.one<AttendanceChallengeRow>(
@@ -480,7 +480,7 @@ export async function respondToChallenge(
     }
 
     const passed = answered.passed === true;
-    await tx.exec(
+    await tx.execute(
       `UPDATE attendance_sessions s SET verified_seconds = $2, verified_upto_seconds = watched_seconds,
          challenges_failed = challenges_failed + $3::int,
          initial_check_passed = initial_check_passed OR ($4::boolean AND NOT EXISTS (
@@ -570,7 +570,7 @@ export async function storeChallengeCapture(
     metadata: { challengeId, sessionId: session.id, programId: session.program_id },
   });
   const linked = await db.tx(async (tx) => {
-    await tx.exec('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await tx.execute('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
     // Le délai est apprécié par l'horloge de la base, et une seule image peut être rangée.
     const attached = await tx.one<{ id: number }>(
       `UPDATE attendance_challenges SET capture_media_id = $2

@@ -40,7 +40,7 @@ const statements = sql
 
 let applied = 0;
 for (const statement of statements) {
-  await db.exec(statement.endsWith(';') ? statement : `${statement};`);
+  await db.execute(statement.endsWith(';') ? statement : `${statement};`);
   applied += 1;
 }
 console.log(`Restauration terminée : ${applied} instructions rejouées depuis ${file}.`);

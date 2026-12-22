@@ -49,9 +49,9 @@ async function seedWorld() {
   const Ibrahima = await createUser(db, { role: 'auditor', firstName: 'Ibrahima', lastName: 'Sow' });
   const enrollmentId = await enrollUser(db, Mariama.id, course.id);
   const auditId = await enrollUser(db, Ibrahima.id, workshop.id, { track: 'audit' });
-  await db.exec('UPDATE enrollments SET progress_percent = 80 WHERE id = $1', [enrollmentId]);
-  await db.exec('UPDATE enrollments SET progress_percent = 20 WHERE id = $1', [auditId]);
-  await db.exec(
+  await db.execute('UPDATE enrollments SET progress_percent = 80 WHERE id = $1', [enrollmentId]);
+  await db.execute('UPDATE enrollments SET progress_percent = 20 WHERE id = $1', [auditId]);
+  await db.execute(
     `INSERT INTO attendance_sessions (user_id, program_id, lesson_id, status, ended_at, watched_seconds, verified_seconds)
      VALUES ($1, $2, $3, 'valid', now(), 3600, 2700)`,
     [Mariama.id, course.id, lessonId],
@@ -68,19 +68,19 @@ async function seedWorld() {
        $3, 'idem-0001', now() + interval '1 day', now()) RETURNING id`,
     [Mariama.id, course.id, invoice!.id],
   );
-  await db.exec(
+  await db.execute(
     `INSERT INTO payments (order_id, invoice_id, user_id, program_id, receipt_number, purpose, method, provider, amount_gnf)
      VALUES ($1, $2, $3, $4, 'REC-2026-000001', 'registration_fee', 'orange_money', 'orange_money', 500000)`,
     [order!.id, invoice!.id, Mariama.id, course.id],
   );
-  await db.exec(
+  await db.execute(
     `INSERT INTO payment_orders (public_id, user_id, program_id, purpose, method, amount_gnf, status, provider,
        idempotency_key, expires_at)
      VALUES ('cmd-0002', $1, $2, 'tuition', 'bank_transfer', 1500000, 'awaiting_transfer', 'transfer',
        'idem-0002', now() + interval '1 day')`,
     [Mariama.id, course.id],
   );
-  await db.exec(
+  await db.execute(
     `INSERT INTO exam_sessions (program_id, title, session_at, location_campus, supervisor_name, capacity)
      VALUES ($1, 'Examen final', now() + interval '10 days', 'Campus', 'Surveillant', 30)`,
     [course.id],
@@ -155,11 +155,11 @@ describe('tableau de bord', () => {
   it('reste exact au fil des faits : une inscription suspendue, une séance suspecte, un message en échec', async () => {
     const admin = await member('admin');
     const { course, Mariama, enrollmentId, lessonId } = await seedWorld();
-    await server.db.exec(
+    await server.db.execute(
       "UPDATE enrollments SET status = 'blocked_payment', blocked_reason = 'Échéance dépassée' WHERE id = $1",
       [enrollmentId],
     );
-    await server.db.exec(
+    await server.db.execute(
       `INSERT INTO attendance_sessions (user_id, program_id, lesson_id, status, watched_seconds, verified_seconds)
        VALUES ($1, $2, $3, 'flagged', 600, 0)`,
       [Mariama.id, course.id, lessonId],
@@ -172,7 +172,7 @@ describe('tableau de bord', () => {
       htmlBody: '<p>À envoyer</p>',
       textBody: 'À envoyer',
     });
-    await server.db.exec(`UPDATE email_jobs SET status = 'failed', error = 'Prestataire absent'`);
+    await server.db.execute(`UPDATE email_jobs SET status = 'failed', error = 'Prestataire absent'`);
     const view = bodyAs<DashboardDto>(await admin.client.get(PATH));
     expect(view.enrollments).toMatchObject({ active: 1, blockedPayment: 1, averageProgressPercent: 20 });
     // La séance suspecte entre dans le total suivi (4200 s) mais n'apporte aucune vérification (2700 s).
@@ -218,7 +218,7 @@ describe('exports', () => {
 
     const lead = await member('pedagogical_lead');
     // Un compte effacé ne figure plus dans aucun export.
-    await server.db.exec('UPDATE users SET anonymized_at = now() WHERE id = $1', [Mariama.id]);
+    await server.db.execute('UPDATE users SET anonymized_at = now() WHERE id = $1', [Mariama.id]);
     const csv = await lead.client.get('/api/admin/exports/enrollments.csv');
     expect(csv.status).toBe(200);
     expect(csv.headers.get('Content-Disposition')).toContain('attachment; filename="inscriptions.csv"');

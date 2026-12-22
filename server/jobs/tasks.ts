@@ -93,7 +93,7 @@ export async function runDueTasks(db: Db, now: Date = new Date()): Promise<TaskR
         [kind],
       );
       if (state && now.getTime() - state.last_run_at.getTime() < windowMs) return;
-      await tx.exec(
+      await tx.execute(
         `INSERT INTO recurring_runs (kind, last_run_at) VALUES ($1, $2)
          ON CONFLICT (kind) DO UPDATE SET last_run_at = EXCLUDED.last_run_at`,
         [kind, now],
@@ -103,7 +103,7 @@ export async function runDueTasks(db: Db, now: Date = new Date()): Promise<TaskR
     if (!due) continue;
     try {
       const result = await runTask(db, kind, now);
-      await db.exec(
+      await db.execute(
         `INSERT INTO jobs (kind, status, attempts, result_json, created_at, started_at, completed_at)
          VALUES ($1, 'done', 1, $2::jsonb, $3, $3, $3)`,
         [kind, JSON.stringify(result), new Date()],
@@ -112,7 +112,7 @@ export async function runDueTasks(db: Db, now: Date = new Date()): Promise<TaskR
     } catch (error) {
       logger.error({ err: error, kind }, 'Tâche planifiée en échec');
       await db
-        .exec(
+        .execute(
           `INSERT INTO jobs (kind, status, attempts, error, created_at, started_at, completed_at)
            VALUES ($1, 'failed', 1, $2, $3, $3, $3)`,
           [kind, error instanceof Error ? error.message : String(error), new Date()],

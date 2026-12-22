@@ -114,12 +114,10 @@ export async function createProgram(db: Db, overrides: ProgramOverrides = {}): P
   const id = row.id;
   if (overrides.teacherIds?.length) {
     for (const [index, userId] of overrides.teacherIds.entries()) {
-      await db.exec('INSERT INTO program_teachers (program_id, user_id, is_main, sort_order) VALUES ($1, $2, $3, $4)', [
-        id,
-        userId,
-        index === 0,
-        index,
-      ]);
+      await db.execute(
+        'INSERT INTO program_teachers (program_id, user_id, is_main, sort_order) VALUES ($1, $2, $3, $4)',
+        [id, userId, index === 0, index],
+      );
     }
   }
   return { id, slug };
@@ -148,7 +146,7 @@ export async function createModule(
   );
   const moduleId = module!.id!;
   for (const lesson of lessons) {
-    await db.exec(
+    await db.execute(
       `INSERT INTO lessons (module_id, order_index, title, kind, duration_minutes, audit_accessible, status,
          content_body, quiz_json)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'Contenu de la leçon', $8::jsonb)`,
@@ -246,7 +244,7 @@ export async function consentToAttendance(client: TestClient): Promise<void> {
  * Le serveur crédite le temps à partir de cette horloge, jamais d'après le navigateur.
  */
 export async function elapseSinceLastSignal(db: Db, sessionId: number, seconds: number): Promise<void> {
-  await db.exec(
+  await db.execute(
     `UPDATE attendance_sessions
      SET last_heartbeat_at = last_heartbeat_at - ($2::int * interval '1 second'),
          last_credit_at = last_credit_at - ($2::int * interval '1 second')

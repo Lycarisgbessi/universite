@@ -60,7 +60,7 @@ export async function processPaymentNotification(db: Db, note: PaymentNotificati
       [note.provider, note.eventId, note.eventType.slice(0, 200), note.payload],
     );
     if (!claimed) return { outcome: 'duplicate' };
-    await tx.exec('UPDATE webhook_events SET processed_at = now() WHERE id = $1', [claimed.id]);
+    await tx.execute('UPDATE webhook_events SET processed_at = now() WHERE id = $1', [claimed.id]);
 
     if (note.status === 'refunded') return applyRefund(tx, note);
 
@@ -161,23 +161,23 @@ async function applyRefund(tx: Db, note: PaymentNotification): Promise<Processin
   const delta = cumulative - already;
   if (delta <= 0) return { outcome: 'applied' };
 
-  await tx.exec('INSERT INTO refunds (payment_id, amount_gnf, reason) VALUES ($1, $2, $3)', [
+  await tx.execute('INSERT INTO refunds (payment_id, amount_gnf, reason) VALUES ($1, $2, $3)', [
     payment.id,
     delta,
     `Remboursement déclaré par le prestataire (${note.eventId})`,
   ]);
   const fullyRefunded = cumulative >= payment.amount_gnf;
-  await tx.exec('UPDATE payments SET status = $2 WHERE id = $1', [
+  await tx.execute('UPDATE payments SET status = $2 WHERE id = $1', [
     payment.id,
     fullyRefunded ? 'refunded' : 'partially_refunded',
   ]);
   // La facture est refaite à la demande avec son nouvel état (le fichier périmé est purgé plus tard).
-  await tx.exec('UPDATE invoices SET pdf_media_id = NULL WHERE id = $1', [payment.invoice_id]);
+  await tx.execute('UPDATE invoices SET pdf_media_id = NULL WHERE id = $1', [payment.invoice_id]);
   if (fullyRefunded) {
-    await tx.exec("UPDATE payment_orders SET status = 'refunded', updated_at = now() WHERE id = $1", [
+    await tx.execute("UPDATE payment_orders SET status = 'refunded', updated_at = now() WHERE id = $1", [
       payment.order_id,
     ]);
-    await tx.exec("UPDATE invoices SET status = 'refunded' WHERE id = $1", [payment.invoice_id]);
+    await tx.execute("UPDATE invoices SET status = 'refunded' WHERE id = $1", [payment.invoice_id]);
   }
   return {
     outcome: 'applied',
@@ -210,7 +210,7 @@ export async function simulateSandboxPayment(
   if (!session) throw notFound('Paiement d’essai introuvable.');
 
   const result = await db.tx(async (tx) => {
-    const changed = await tx.exec(
+    const changed = await tx.execute(
       "UPDATE sandbox_payments SET status = $2, updated_at = now() WHERE ref = $1 AND status = 'pending'",
       [session.ref, outcome],
     );

@@ -18,7 +18,7 @@ export interface SecurityEvent {
 
 /** Journalise un événement de sécurité (horodaté, avec adresse IP et appareil). */
 export async function logSecurityEvent(db: Db, event: SecurityEvent): Promise<void> {
-  await db.exec(
+  await db.execute(
     `INSERT INTO security_logs (user_id, email, event_type, severity, ip_address, device_info, details, request_id, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())`,
     [

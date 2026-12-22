@@ -64,7 +64,7 @@ export async function sendInstallmentReminders(db: Db, settings: Settings, now: 
         [row.id],
       );
       if (!locked || locked.reminder_stage >= target) return;
-      await tx.exec('UPDATE installments SET reminder_stage = $2 WHERE id = $1', [row.id, target]);
+      await tx.execute('UPDATE installments SET reminder_stage = $2 WHERE id = $1', [row.id, target]);
       const content = renderEmail({
         title: `Échéance à venir : ${row.label}`,
         greetingName: row.first_name,
@@ -139,7 +139,7 @@ export async function sendAuditConversionReminders(
         [row.id],
       );
       if (!locked || locked.stage >= target) return;
-      await tx.exec('UPDATE enrollments SET audit_reminder_stage = $2, updated_at = now() WHERE id = $1', [
+      await tx.execute('UPDATE enrollments SET audit_reminder_stage = $2, updated_at = now() WHERE id = $1', [
         row.id,
         target,
       ]);
@@ -237,7 +237,7 @@ export async function sendWebinarReminders(db: Db, now: Date = new Date()): Prom
         });
         sent += 1;
       }
-      await tx.exec('UPDATE webinars SET reminder_stage = 1, updated_at = now() WHERE id = $1', [webinar.id]);
+      await tx.execute('UPDATE webinars SET reminder_stage = 1, updated_at = now() WHERE id = $1', [webinar.id]);
     });
   }
   return sent;

@@ -48,7 +48,7 @@ export async function planExamSession(client: TestClient, seed: SessionSeed): Pr
 
 /** Fait passer le temps : l'épreuve a commencé depuis deux heures. */
 export const bringExamDay = (db: Db, sessionId: number): Promise<unknown> =>
-  db.exec(`UPDATE exam_sessions SET session_at = now() - interval '2 hours' WHERE id = $1`, [sessionId]);
+  db.execute(`UPDATE exam_sessions SET session_at = now() - interval '2 hours' WHERE id = $1`, [sessionId]);
 
 /**
  * Prépare un candidat à la certification : modules terminés, et une séance de suivi valide.
@@ -61,12 +61,12 @@ export async function makeCandidateReady(
   lessonId: number,
   attendance: { watched?: number; verified?: number } = {},
 ): Promise<void> {
-  await db.exec(
+  await db.execute(
     `INSERT INTO attendance_sessions (user_id, program_id, lesson_id, status, ended_at, watched_seconds, verified_seconds)
      VALUES ($1, $2, $3, 'valid', now(), $4, $5)`,
     [userId, programId, lessonId, attendance.watched ?? 7200, attendance.verified ?? 6000],
   );
-  await db.exec('UPDATE enrollments SET progress_percent = 100 WHERE user_id = $1 AND program_id = $2', [
+  await db.execute('UPDATE enrollments SET progress_percent = 100 WHERE user_id = $1 AND program_id = $2', [
     userId,
     programId,
   ]);

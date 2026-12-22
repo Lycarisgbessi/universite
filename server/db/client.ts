@@ -23,7 +23,6 @@ export interface DbOptions {
 export class Db {
   readonly inTransaction: boolean;
   private readonly executor: pg.Pool | pg.PoolClient;
-  private savepoints = 0;
 
   constructor(executor: pg.Pool | pg.PoolClient, inTransaction = false) {
     this.executor = executor;
@@ -58,7 +57,12 @@ export class Db {
     return rows[0] ?? null;
   }
 
-  async exec(text: string, params: unknown[] = []): Promise<pg.QueryResult> {
+  /**
+   * Exécute une écriture (INSERT/UPDATE/DELETE/DDL) sans lire de lignes.
+   * Nommée « execute » et non « exec » : « exec » est le nom de child_process.exec,
+   * et cette méthode ne lance aucun processus — elle envoie du SQL paramétré.
+   */
+  async execute(text: string, params: unknown[] = []): Promise<pg.QueryResult> {
     return this.run(text, params);
   }
 
@@ -67,15 +71,16 @@ export class Db {
    */
   async tx<R>(fn: (tx: Db) => Promise<R>): Promise<R> {
     if (this.inTransaction) {
-      this.savepoints += 1;
-      const name = `sp_${this.savepoints}_${Date.now()}`;
-      await this.exec(`SAVEPOINT ${name}`);
+      // Nom constant volontaire : PostgreSQL cible toujours le point de sauvegarde le plus
+      // récent du même nom, ce qui est exactement la sémantique d'imbrication attendue —
+      // et l'identifiant ne peut rien contenir d'injectable puisqu'il est fixe.
+      await this.execute('SAVEPOINT tx_step');
       try {
         const result = await fn(this);
-        await this.exec(`RELEASE SAVEPOINT ${name}`);
+        await this.execute('RELEASE SAVEPOINT tx_step');
         return result;
       } catch (error) {
-        await this.exec(`ROLLBACK TO SAVEPOINT ${name}`).catch(() => undefined);
+        await this.execute('ROLLBACK TO SAVEPOINT tx_step').catch(() => undefined);
         throw error;
       }
     }

@@ -151,7 +151,7 @@ const expectAbout = (actual: number, expected: number): void => {
 
 /** Fait reculer l'horloge du dernier signal de présence, comme si le temps avait passé. */
 async function elapse(db: Db, sessionId: number, seconds: number): Promise<void> {
-  await db.exec(
+  await db.execute(
     `UPDATE attendance_sessions
      SET last_heartbeat_at = last_heartbeat_at - ($2::int * interval '1 second'),
          last_credit_at = last_credit_at - ($2::int * interval '1 second')
@@ -581,7 +581,7 @@ describe('validation des leçons', () => {
     const session = (await client.post(START, { lessonId })).body.session as AttendanceSessionDto;
 
     // L'accès se suspend après l'ouverture de la séance : le temps n'avance plus.
-    await server.db.exec("UPDATE enrollments SET status = 'blocked_payment' WHERE user_id = $1", [userId]);
+    await server.db.execute("UPDATE enrollments SET status = 'blocked_payment' WHERE user_id = $1", [userId]);
     await elapse(server.db, session.id, 40);
     expect(await beatOf(client, session.id)).toMatchObject(
       refused(423, 'ACCESS_SUSPENDED', { reason: 'payment_blocked' }),
@@ -590,7 +590,7 @@ describe('validation des leçons', () => {
     expect(stored?.watched_seconds).toBe(0);
 
     // Situation régularisée : le suivi reprend, dans la limite de trois intervalles.
-    await server.db.exec("UPDATE enrollments SET status = 'active' WHERE user_id = $1", [userId]);
+    await server.db.execute("UPDATE enrollments SET status = 'active' WHERE user_id = $1", [userId]);
     const resumed = watchedOf(await beatOf(client, session.id));
     expect(resumed).toBeGreaterThanOrEqual(40);
     expect(resumed).toBeLessThanOrEqual(45 + TOLERANCE_SECONDS);
@@ -736,11 +736,14 @@ describe('documents et signalements', () => {
       mime: 'application/pdf',
       buffer: samplePdf(),
     });
-    await server.db.exec(
+    await server.db.execute(
       "UPDATE lessons SET document_media_id = $2, document_title = 'Support de cours' WHERE id = $1",
       [id['Lecture libre'], media.id],
     );
-    await server.db.exec('UPDATE lessons SET document_media_id = $2 WHERE id = $1', [id['Chapitre réservé'], media.id]);
+    await server.db.execute('UPDATE lessons SET document_media_id = $2 WHERE id = $1', [
+      id['Chapitre réservé'],
+      media.id,
+    ]);
 
     const { client, userId } = await newStudent(programId);
     const free = `/api/lms/lessons/${id['Lecture libre']}`;
@@ -778,7 +781,7 @@ describe('documents et signalements', () => {
     expect(await securityEvents(server.db)).toHaveLength(1);
 
     // Fichier disparu du disque : signalé comme absent, sans erreur interne.
-    await server.db.exec('UPDATE media_assets SET storage_path = $2 WHERE id = $1', [
+    await server.db.execute('UPDATE media_assets SET storage_path = $2 WHERE id = $1', [
       media.id,
       'files/document/absent.bin',
     ]);

@@ -58,7 +58,7 @@ export async function migrate(db: Db): Promise<MigrateResult> {
       throw new Error('Une autre instance applique déjà les migrations.');
     }
 
-    await tx.exec(`
+    await tx.execute(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version INTEGER PRIMARY KEY,
         name TEXT NOT NULL,
@@ -84,8 +84,8 @@ export async function migrate(db: Db): Promise<MigrateResult> {
         }
         continue;
       }
-      await tx.exec(migration.sql);
-      await tx.exec('INSERT INTO schema_migrations (version, name, checksum) VALUES ($1, $2, $3)', [
+      await tx.execute(migration.sql);
+      await tx.execute('INSERT INTO schema_migrations (version, name, checksum) VALUES ($1, $2, $3)', [
         migration.version,
         migration.name,
         migration.checksum,

@@ -31,7 +31,7 @@ export async function registerFailure(db: Db, userId: number): Promise<AccountLo
   const lockMs = calculateLockoutDurationMs(failedAttempts);
   const lockedUntil = lockMs > 0 ? new Date(Date.now() + lockMs) : (row.locked_until ?? null);
   if (lockMs > 0) {
-    await db.exec('UPDATE users SET locked_until = $2, updated_at = now() WHERE id = $1', [userId, lockedUntil]);
+    await db.execute('UPDATE users SET locked_until = $2, updated_at = now() WHERE id = $1', [userId, lockedUntil]);
   }
   return {
     userId,
@@ -43,14 +43,14 @@ export async function registerFailure(db: Db, userId: number): Promise<AccountLo
 }
 
 export async function clearFailures(db: Db, userId: number): Promise<void> {
-  await db.exec('UPDATE users SET failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [
+  await db.execute('UPDATE users SET failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [
     userId,
   ]);
 }
 
 /** Invalide tous les codes actifs d'un compte : fait en cas d'alerte de sécurité. */
 export async function invalidateActiveOtp(db: Db, userId: number): Promise<number> {
-  const result = await db.exec(
+  const result = await db.execute(
     'UPDATE otp_codes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL AND expires_at > now()',
     [userId],
   );

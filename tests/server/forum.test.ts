@@ -100,7 +100,7 @@ describe('accès au forum', () => {
     expect(await board.teacher.get(board.path)).toMatchObject({ body: { canPost: true, canModerate: true } });
 
     // Un accès suspendu au cours ferme aussi son forum.
-    await server.db.exec("UPDATE enrollments SET status = 'blocked_payment' WHERE user_id = $1", [board.mateId]);
+    await server.db.execute("UPDATE enrollments SET status = 'blocked_payment' WHERE user_id = $1", [board.mateId]);
     expect(await board.mate.get(board.path)).toMatchObject(
       refused(423, 'ACCESS_SUSPENDED', { reason: 'payment_blocked' }),
     );
@@ -110,7 +110,7 @@ describe('accès au forum', () => {
     const board = await plantBoard();
     await openThread(board.mate, board.threads);
 
-    await server.db.exec('UPDATE users SET anonymized_at = now() WHERE id = $1', [board.mateId]);
+    await server.db.execute('UPDATE users SET anonymized_at = now() WHERE id = $1', [board.mateId]);
     const page = bodyAs<ForumPageDto>(await board.student.get(board.path));
     expect(page.threads[0]!.author).toEqual({
       id: board.mateId,
@@ -248,7 +248,7 @@ describe('discussions et messages', () => {
     });
 
     // Passé un quart d'heure : le délai est apprécié par l'horloge qui a daté la publication.
-    await server.db.exec("UPDATE forum_posts SET created_at = created_at - interval '16 minutes' WHERE id = $1", [
+    await server.db.execute("UPDATE forum_posts SET created_at = created_at - interval '16 minutes' WHERE id = $1", [
       post.id,
     ]);
     expect((await board.student.patch(edit, { body: 'Trop tard.' })).status).toBe(403);
@@ -387,7 +387,7 @@ describe('discussions et messages', () => {
     // Au plus cinq discussions ouvertes par jour, même en espaçant les publications.
     for (let count = 1; count <= 5; count += 1) {
       await openThread(board.mate, board.threads, `Sujet ${count}`);
-      await server.db.exec("UPDATE rate_limits SET reset_at = now() - interval '1 second' WHERE key = $1", [
+      await server.db.execute("UPDATE rate_limits SET reset_at = now() - interval '1 second' WHERE key = $1", [
         `forum-write:${board.mateId}`,
       ]);
     }

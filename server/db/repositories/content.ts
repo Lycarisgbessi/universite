@@ -99,7 +99,7 @@ export function listScormPackagesOfProgram(db: Db, programId: number): Promise<S
 }
 
 export function attachScormToModule(db: Db, moduleId: number, packageId: number | null): Promise<void> {
-  void db.exec('UPDATE modules SET scorm_package_id = $2, updated_at = now() WHERE id = $1', [moduleId, packageId]);
+  void db.execute('UPDATE modules SET scorm_package_id = $2, updated_at = now() WHERE id = $1', [moduleId, packageId]);
   return Promise.resolve();
 }
 
@@ -153,7 +153,7 @@ export function saveScormRuntime(
   status: string,
   scorePercent: number | null,
 ): Promise<void> {
-  void tx.exec(
+  void tx.execute(
     `UPDATE scorm_attempts SET runtime_json = $3::jsonb, status = $4, score_percent = $5, last_access_at = now()
      WHERE package_id = $1 AND user_id = $2`,
     [packageId, userId, JSON.stringify(runtime), status, scorePercent],
@@ -225,7 +225,7 @@ export function insertMessage(db: Db, conversationId: number, senderId: number, 
 }
 
 export function touchConversation(db: Db, conversationId: number): Promise<void> {
-  void db.exec('UPDATE conversations SET last_message_at = now() WHERE id = $1', [conversationId]);
+  void db.execute('UPDATE conversations SET last_message_at = now() WHERE id = $1', [conversationId]);
   return Promise.resolve();
 }
 
@@ -245,7 +245,7 @@ export function listMessages(db: Db, conversationId: number, limit = 200): Promi
 
 export function markConversationRead(db: Db, conversationId: number, readerId: number): Promise<number> {
   return db
-    .exec(
+    .execute(
       `UPDATE messages SET read_at = now()
      WHERE conversation_id = $1 AND sender_id <> $2 AND read_at IS NULL`,
       [conversationId, readerId],

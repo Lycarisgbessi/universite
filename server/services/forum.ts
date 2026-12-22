@@ -292,7 +292,7 @@ export async function createPost(
     });
     // Tout juste publié, le message n'a reçu aucune réponse.
     const post: ForumPostBasicRow = { ...inserted, reply_count: 0 };
-    await tx.exec('UPDATE forum_threads SET updated_at = now() WHERE id = $1', [thread.id]);
+    await tx.execute('UPDATE forum_threads SET updated_at = now() WHERE id = $1', [thread.id]);
     return post;
   });
 
@@ -369,9 +369,9 @@ export async function deletePost(
       [post.thread_id],
     );
     const threadDeleted = opening?.id === post.id;
-    await tx.exec('UPDATE forum_posts SET deleted_at = now(), deleted_by = $2 WHERE id = $1', [post.id, user.id]);
+    await tx.execute('UPDATE forum_posts SET deleted_at = now(), deleted_by = $2 WHERE id = $1', [post.id, user.id]);
     if (threadDeleted) {
-      await tx.exec('UPDATE forum_threads SET deleted_at = now() WHERE id = $1', [post.thread_id]);
+      await tx.execute('UPDATE forum_threads SET deleted_at = now() WHERE id = $1', [post.thread_id]);
     }
     return { threadDeleted };
   });

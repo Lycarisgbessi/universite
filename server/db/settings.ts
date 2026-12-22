@@ -22,7 +22,7 @@ export async function getSettings(db: Db): Promise<Settings> {
 
 export async function saveSettings(db: Db, input: unknown, updatedBy: number | null): Promise<Settings> {
   const value = SettingsSchema.parse(input);
-  await db.exec(
+  await db.execute(
     `INSERT INTO settings (key, value_json, updated_by, updated_at)
      VALUES ($1, $2::jsonb, $3, now())
      ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_by = EXCLUDED.updated_by, updated_at = now()`,

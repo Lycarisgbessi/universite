@@ -123,7 +123,7 @@ export async function createSession(
   const fingerprint = deviceFingerprint(meta);
 
   // Tri déterminant : en cas d'horodatage identique, la session la plus récente (id le plus grand) est gardée.
-  const evicted = await db.exec(
+  const evicted = await db.execute(
     `UPDATE sessions SET revoked_at = now(), revoke_reason = 'device_limit'
      WHERE user_id = $1 AND revoked_at IS NULL AND id NOT IN (
        SELECT id FROM sessions WHERE user_id = $1 AND revoked_at IS NULL
@@ -132,7 +132,7 @@ export async function createSession(
     [userId, Math.max(0, settings.sessionMaxActive - 1)],
   );
 
-  await db.exec(
+  await db.execute(
     `INSERT INTO sessions
        (user_id, token_hash, csrf_token, device_label, ip_address, user_agent, fingerprint,
         last_active_at, expires_at, absolute_expires_at)
@@ -218,14 +218,14 @@ export async function authenticateSession(db: Db, token: string, meta: SessionMe
 
   const now = Date.now();
   if (now >= row.expires_at.getTime() || now >= row.absolute_expires_at.getTime()) {
-    await db.exec(
+    await db.execute(
       "UPDATE sessions SET revoked_at = now(), revoke_reason = 'expired' WHERE id = $1 AND revoked_at IS NULL",
       [row.session_id],
     );
     return { user: null, reason: 'expired' };
   }
   if (!row.is_active || row.anonymized_at) {
-    await db.exec(
+    await db.execute(
       "UPDATE sessions SET revoked_at = now(), revoke_reason = 'inactive' WHERE id = $1 AND revoked_at IS NULL",
       [row.session_id],
     );
@@ -234,7 +234,7 @@ export async function authenticateSession(db: Db, token: string, meta: SessionMe
 
   const fingerprint = deviceFingerprint(meta);
   if (fingerprint !== row.fingerprint) {
-    await db.exec(
+    await db.execute(
       "UPDATE sessions SET revoked_at = now(), revoke_reason = 'fingerprint_changed' WHERE id = $1 AND revoked_at IS NULL",
       [row.session_id],
     );
@@ -245,7 +245,7 @@ export async function authenticateSession(db: Db, token: string, meta: SessionMe
   if (now - row.last_active_at.getTime() >= SLIDE_THRESHOLD_MS) {
     const idle = row.expires_at.getTime() - row.last_active_at.getTime();
     const newExpiry = new Date(Math.min(now + idle, row.absolute_expires_at.getTime()));
-    await db.exec('UPDATE sessions SET last_active_at = now(), expires_at = $2 WHERE id = $1', [
+    await db.execute('UPDATE sessions SET last_active_at = now(), expires_at = $2 WHERE id = $1', [
       row.session_id,
       newExpiry,
     ]);
@@ -260,7 +260,7 @@ export async function revokeSession(
   reason: string,
   ownedByUserId?: number,
 ): Promise<boolean> {
-  const result = await db.exec(
+  const result = await db.execute(
     `UPDATE sessions SET revoked_at = now(), revoke_reason = $3
      WHERE id = $1 AND revoked_at IS NULL AND ($2::bigint IS NULL OR user_id = $2)`,
     [sessionId, ownedByUserId ?? null, reason],
@@ -274,7 +274,7 @@ export async function revokeAllSessions(
   reason: string,
   exceptSessionId?: number,
 ): Promise<number> {
-  const result = await db.exec(
+  const result = await db.execute(
     `UPDATE sessions SET revoked_at = now(), revoke_reason = $2
      WHERE user_id = $1 AND revoked_at IS NULL AND ($3::bigint IS NULL OR id <> $3)`,
     [userId, reason, exceptSessionId ?? null],

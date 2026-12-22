@@ -306,7 +306,7 @@ export async function updateAccount(
     const changes = changesOf(row, input);
     if (changes.role) await assertAnotherAdministrator(tx, row);
     if (Object.keys(changes).length === 0) return row;
-    await tx.exec(
+    await tx.execute(
       `UPDATE users SET first_name = $2, last_name = $3, phone = $4, role = $5, teacher_title = $6, teacher_bio = $7,
          updated_at = now() WHERE id = $1`,
       [
@@ -380,7 +380,7 @@ export async function setAccountActive(
       if (row.id === actor.id) throw badRequest('Vous ne pouvez pas désactiver votre propre compte.');
       await assertAnotherAdministrator(tx, row);
     }
-    await tx.exec(
+    await tx.execute(
       `UPDATE users SET is_active = $2, deactivation_reason = $3, failed_attempts = 0, locked_until = NULL,
          updated_at = now() WHERE id = $1`,
       [row.id, input.isActive, input.isActive ? null : input.reason.trim()],
@@ -439,7 +439,7 @@ export async function setAcademicStatus(
     if (!row) throw notFound('Compte introuvable.');
     if (row.anonymized_at) throw conflict('Ce compte a été anonymisé.');
     if (row.academic_status === input.status) throw conflict('C’est déjà le statut de ce compte.');
-    await tx.exec('UPDATE users SET academic_status = $2, updated_at = now() WHERE id = $1', [row.id, input.status]);
+    await tx.execute('UPDATE users SET academic_status = $2, updated_at = now() WHERE id = $1', [row.id, input.status]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'user_academic_status_set',
@@ -555,70 +555,71 @@ export async function anonymizeAccount(
     ).map((line) => line.media_id);
 
     const sessionsClosed = await revokeAllSessions(tx, userId, 'account_anonymized');
-    await tx.exec('DELETE FROM otp_codes WHERE user_id = $1', [userId]);
-    await tx.exec(`UPDATE email_jobs SET status = 'cancelled' WHERE recipient_email = $1 AND status = 'queued'`, [
+    await tx.execute('DELETE FROM otp_codes WHERE user_id = $1', [userId]);
+    await tx.execute(`UPDATE email_jobs SET status = 'cancelled' WHERE recipient_email = $1 AND status = 'queued'`, [
       row.email,
     ]);
 
-    await tx.exec(
+    await tx.execute(
       `DELETE FROM admission_documents WHERE admission_id IN (SELECT id FROM admissions WHERE user_id = $1)`,
       [userId],
     );
-    await tx.exec('DELETE FROM transfer_proofs WHERE order_id IN (SELECT id FROM payment_orders WHERE user_id = $1)', [
-      userId,
-    ]);
+    await tx.execute(
+      'DELETE FROM transfer_proofs WHERE order_id IN (SELECT id FROM payment_orders WHERE user_id = $1)',
+      [userId],
+    );
     const forgotten = await forgetMedia(tx, mediaIds);
 
-    await tx.exec('DELETE FROM exam_registrations WHERE user_id = $1', [userId]);
-    await tx.exec('DELETE FROM certificates WHERE user_id = $1', [userId]);
-    await tx.exec('DELETE FROM attendance_sessions WHERE user_id = $1', [userId]);
-    await tx.exec('DELETE FROM quiz_attempts WHERE user_id = $1', [userId]);
+    await tx.execute('DELETE FROM exam_registrations WHERE user_id = $1', [userId]);
+    await tx.execute('DELETE FROM certificates WHERE user_id = $1', [userId]);
+    await tx.execute('DELETE FROM attendance_sessions WHERE user_id = $1', [userId]);
+    await tx.execute('DELETE FROM quiz_attempts WHERE user_id = $1', [userId]);
     // Les essais SCORM portent le suivi personnel du contenu : ils partent avec le compte.
-    await tx.exec('DELETE FROM scorm_attempts WHERE user_id = $1', [userId]);
-    await tx.exec(
+    await tx.execute('DELETE FROM scorm_attempts WHERE user_id = $1', [userId]);
+    await tx.execute(
       'DELETE FROM lesson_completions WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = $1)',
       [userId],
     );
-    await tx.exec(
+    await tx.execute(
       `UPDATE enrollments SET progress_percent = 0, watched_seconds = 0, verified_seconds = 0, blocked_reason = NULL,
          audit_reminder_stage = 0, updated_at = now() WHERE user_id = $1`,
       [userId],
     );
-    await tx.exec(`UPDATE admissions SET motivation_note = '', updated_at = now() WHERE user_id = $1`, [userId]);
-    await tx.exec('DELETE FROM program_teachers WHERE user_id = $1', [userId]);
+    await tx.execute(`UPDATE admissions SET motivation_note = '', updated_at = now() WHERE user_id = $1`, [userId]);
+    await tx.execute('DELETE FROM program_teachers WHERE user_id = $1', [userId]);
 
     // Forum : ses messages sont retirés ; ses discussions sans autre auteur disparaissent.
-    await tx.exec(`UPDATE forum_posts SET body = $2, edited_at = now() WHERE author_id = $1`, [
+    await tx.execute(`UPDATE forum_posts SET body = $2, edited_at = now() WHERE author_id = $1`, [
       userId,
       REMOVED_MESSAGE,
     ]);
-    await tx.exec(
+    await tx.execute(
       `DELETE FROM forum_threads t WHERE t.author_id = $1
          AND NOT EXISTS (SELECT 1 FROM forum_posts p WHERE p.thread_id = t.id AND p.author_id <> $1)`,
       [userId],
     );
-    await tx.exec(`UPDATE forum_threads SET title = $2, updated_at = now() WHERE author_id = $1`, [
+    await tx.execute(`UPDATE forum_threads SET title = $2, updated_at = now() WHERE author_id = $1`, [
       userId,
       REMOVED_THREAD_TITLE,
     ]);
-    await tx.exec('DELETE FROM conversations WHERE student_id = $1', [userId]);
-    await tx.exec('DELETE FROM messages WHERE sender_id = $1', [userId]);
+    await tx.execute('DELETE FROM conversations WHERE student_id = $1', [userId]);
+    await tx.execute('DELETE FROM messages WHERE sender_id = $1', [userId]);
 
     // Journaux : les lignes restent (trace légale), l'adresse disparaît.
-    await tx.exec('UPDATE security_logs SET email = NULL WHERE lower(email) = lower($1)', [row.email]);
+    await tx.execute('UPDATE security_logs SET email = NULL WHERE lower(email) = lower($1)', [row.email]);
     const address = anonymizedAddressOf(userId);
-    await tx.exec(
+    await tx.execute(
       `UPDATE email_jobs SET recipient_email = $2, recipient_name = '', html_body = NULL, text_body = NULL
        WHERE recipient_email = $1`,
       [row.email, address],
     );
     // Les événements du prestataire d'e-mails gardent leur trace, sans l'adresse qu'ils citaient.
-    await tx.exec(
+    await tx.execute(
       'UPDATE webhook_events SET payload_json = replace(payload_json::text, $1, $2)::jsonb WHERE payload_json::text LIKE $3',
       [row.email, address, `%${row.email}%`],
     );
 
-    await tx.exec(
+    await tx.execute(
       `UPDATE users SET first_name = 'Compte', last_name = 'supprimé', phone = '', email = $2, password_hash = $3,
          email_verified = FALSE, is_active = FALSE, failed_attempts = 0, locked_until = NULL, deactivation_reason = NULL,
          anonymized_at = now(), teacher_title = '', teacher_bio = '', updated_at = now()

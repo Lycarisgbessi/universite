@@ -44,6 +44,6 @@ export async function peekRateLimit(db: Db, key: string): Promise<RateLimitResul
 }
 
 export async function purgeRateLimits(db: Db): Promise<number> {
-  const result = await db.exec('DELETE FROM rate_limits WHERE reset_at < now()');
+  const result = await db.execute('DELETE FROM rate_limits WHERE reset_at < now()');
   return result.rowCount ?? 0;
 }

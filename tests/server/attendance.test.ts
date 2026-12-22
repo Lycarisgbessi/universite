@@ -132,14 +132,14 @@ async function watchForty(client: TestClient, sessionId: number): Promise<Heartb
 
 /** Rend le prochain contrôle de présence immédiatement exigible. */
 const makeChallengeDue = (sessionId: number): Promise<unknown> =>
-  server.db.exec(
+  server.db.execute(
     `UPDATE attendance_sessions SET next_challenge_at = clock_timestamp() - interval '1 second' WHERE id = $1`,
     [sessionId],
   );
 
 /** Fait passer l'échéance d'un contrôle lancé. */
 const letExpire = (challengeId: number): Promise<unknown> =>
-  server.db.exec(
+  server.db.execute(
     `UPDATE attendance_challenges SET deadline_at = clock_timestamp() - interval '1 second' WHERE id = $1`,
     [challengeId],
   );
@@ -691,7 +691,7 @@ describe('images de contrôle', () => {
 
     // Au-delà du délai, l'image est refusée et celle qu'on avait commencé à ranger n'est pas conservée.
     const late = await failNext();
-    await server.db.exec(
+    await server.db.execute(
       `UPDATE attendance_challenges SET responded_at = responded_at - interval '2 minutes' WHERE id = $1`,
       [late],
     );
@@ -701,7 +701,9 @@ describe('images de contrôle', () => {
 
     // Au terme de la conservation : fichier et description disparaissent, la trace du contrôle reste.
     const firstImage = (await challengeRow(kept)).capture_media_id!;
-    await server.db.exec(`UPDATE media_assets SET created_at = now() - interval '91 days' WHERE id = $1`, [firstImage]);
+    await server.db.execute(`UPDATE media_assets SET created_at = now() - interval '91 days' WHERE id = $1`, [
+      firstImage,
+    ]);
     expect(await purgeAttendanceCaptures(server.db, 90)).toBe(1);
     expect(await server.db.many('SELECT id FROM media_assets')).toHaveLength(1);
     expect((await challengeRow(kept)).capture_media_id).toBeNull();
@@ -729,7 +731,7 @@ describe('clôture des séances', () => {
 
     // Plus de trois intervalles sans signal pour deux d'entre elles.
     const goSilent = (sessionId: number): Promise<unknown> =>
-      server.db.exec(
+      server.db.execute(
         `UPDATE attendance_sessions SET last_heartbeat_at = last_heartbeat_at - interval '10 minutes' WHERE id = $1`,
         [sessionId],
       );
@@ -939,7 +941,7 @@ describe('rapport d’assiduité', () => {
     const enrollmentId = (await server.db.one<{ id: number }>('SELECT id FROM enrollments WHERE user_id = $1', [
       gone.id,
     ]))!.id;
-    await server.db.exec('UPDATE users SET anonymized_at = now() WHERE id = $1', [gone.id]);
+    await server.db.execute('UPDATE users SET anonymized_at = now() WHERE id = $1', [gone.id]);
 
     const staff = await sessionFor(server, teacher.id);
     const report = bodyAs<AttendanceProgramPageDto>(await staff.get(`/api/attendance/programs/${programId}/students`));

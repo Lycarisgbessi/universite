@@ -75,9 +75,7 @@
     "/api/auth/register": {
       "post": {
         "summary": "Créer un compte ; un code d’activation est envoyé par e-mail",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [],
         "responses": {
           "400": {
@@ -112,9 +110,7 @@
     "/api/auth/login": {
       "post": {
         "summary": "Vérifier le mot de passe ; un code de double facteur est envoyé par e-mail",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [],
         "responses": {
           "400": {
@@ -149,9 +145,7 @@
     "/api/auth/verify-otp": {
       "post": {
         "summary": "Valider le code et ouvrir la session",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [],
         "responses": {
           "400": {
@@ -186,9 +180,7 @@
     "/api/auth/resend-otp": {
       "post": {
         "summary": "Demander un nouveau code",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [],
         "responses": {
           "400": {
@@ -223,9 +215,7 @@
     "/api/auth/forgot-password": {
       "post": {
         "summary": "Recevoir un code de récupération du mot de passe",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [],
         "responses": {
           "400": {
@@ -260,9 +250,7 @@
     "/api/auth/reset-password": {
       "post": {
         "summary": "Définir un nouveau mot de passe avec le code de récupération",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [],
         "responses": {
           "400": {
@@ -297,9 +285,7 @@
     "/api/auth/me": {
       "get": {
         "summary": "Profil courant, jeton CSRF et droits",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [
           {
             "sessionCookie": []
@@ -330,9 +316,7 @@
     "/api/auth/logout": {
       "post": {
         "summary": "Fermer la session en cours",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [
           {
             "sessionCookie": []
@@ -363,9 +347,7 @@
     "/api/auth/sessions": {
       "get": {
         "summary": "Sessions actives du compte",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [
           {
             "sessionCookie": []
@@ -396,9 +378,7 @@
     "/api/auth/sessions/:id": {
       "delete": {
         "summary": "Fermer une autre session de son compte",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [
           {
             "sessionCookie": []
@@ -437,9 +417,7 @@
     "/api/auth/demo-inbox": {
       "get": {
         "summary": "Boîte d’essai des e-mails (mode démonstration uniquement)",
-        "tags": [
-          "Authentification"
-        ],
+        "tags": ["Authentification"],
         "security": [],
         "responses": {
           "400": {
@@ -473,9 +451,7 @@
     "/api/programs": {
       "get": {
         "summary": "Catalogue des formations, avec filtres et recherche",
-        "tags": [
-          "Catalogue"
-        ],
+        "tags": ["Catalogue"],
         "security": [],
         "responses": {
           "400": {
@@ -509,9 +485,7 @@
     "/api/catalog/facets": {
       "get": {
         "summary": "Valeurs proposées par les filtres du catalogue",
-        "tags": [
-          "Catalogue"
-        ],
+        "tags": ["Catalogue"],
         "security": [],
         "responses": {
           "400": {
@@ -538,9 +512,7 @@
     "/api/programs/:slug": {
       "get": {
         "summary": "Détail d’une formation : programme, enseignants, rentrées",
-        "tags": [
-          "Catalogue"
-        ],
+        "tags": ["Catalogue"],
         "security": [],
         "responses": {
           "400": {
@@ -575,14 +547,10 @@
     "/api/admin/programs": {
       "get": {
         "summary": "Toutes les formations, brouillons compris (administration)",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "catalog:manage"
-            ]
+            "sessionCookie": ["catalog:manage"]
           }
         ],
         "responses": {
@@ -609,14 +577,10 @@
       },
       "post": {
         "summary": "Créer une formation (en brouillon)",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "catalog:manage"
-            ]
+            "sessionCookie": ["catalog:manage"]
           }
         ],
         "responses": {
@@ -653,14 +617,10 @@
     "/api/admin/programs/:id": {
       "patch": {
         "summary": "Modifier une formation (prix, contenu, publication, enseignants)",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "catalog:manage"
-            ]
+            "sessionCookie": ["catalog:manage"]
           }
         ],
         "responses": {
@@ -705,14 +665,10 @@
     "/api/admin/programs/:id/image": {
       "post": {
         "summary": "Remplacer le visuel d’une formation (JPEG, PNG, WebP ; 5 Mo maximum)",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "catalog:manage"
-            ]
+            "sessionCookie": ["catalog:manage"]
           }
         ],
         "responses": {
@@ -749,14 +705,10 @@
     "/api/admin/programs/:id/cohorts": {
       "post": {
         "summary": "Planifier une rentrée",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "catalog:manage"
-            ]
+            "sessionCookie": ["catalog:manage"]
           }
         ],
         "responses": {
@@ -801,14 +753,10 @@
     "/api/admin/cohorts/:id": {
       "delete": {
         "summary": "Supprimer une rentrée",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "catalog:manage"
-            ]
+            "sessionCookie": ["catalog:manage"]
           }
         ],
         "responses": {
@@ -845,9 +793,7 @@
     "/api/me/overview": {
       "get": {
         "summary": "Espace personnel : dossiers d’admission, inscriptions, commandes et reçus",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -878,9 +824,7 @@
     "/api/uploads/admission-document": {
       "post": {
         "summary": "Verser une pièce de dossier d’admission (PDF, JPEG, PNG ; 5 Mo maximum)",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -911,9 +855,7 @@
     "/api/uploads/transfer-proof": {
       "post": {
         "summary": "Verser un justificatif de virement (PDF, JPEG, PNG ; 5 Mo maximum)",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -944,9 +886,7 @@
     "/api/enrollments/audit": {
       "post": {
         "summary": "Ouvrir la voie d’audit libre d’une formation",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -985,9 +925,7 @@
     "/api/me/enrollments": {
       "get": {
         "summary": "Mes inscriptions, leur progression et mes échéances",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1018,9 +956,7 @@
     "/api/admin/enrollments": {
       "get": {
         "summary": "Inscriptions (administration et service financier)",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
             "sessionCookie": []
@@ -1058,14 +994,10 @@
     "/api/admin/enrollments/:id/block": {
       "post": {
         "summary": "Suspendre l’accès d’une inscription, ou lever la suspension manuelle",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "enrollments:block"
-            ]
+            "sessionCookie": ["enrollments:block"]
           }
         ],
         "responses": {
@@ -1110,9 +1042,7 @@
     "/api/me/admissions": {
       "post": {
         "summary": "Déposer un dossier d’admission à un cursus",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1149,9 +1079,7 @@
       },
       "get": {
         "summary": "Mes dossiers d’admission",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1182,9 +1110,7 @@
     "/api/me/admissions/:id": {
       "get": {
         "summary": "Un de mes dossiers d’admission",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1223,9 +1149,7 @@
     "/api/me/admissions/:id/documents": {
       "post": {
         "summary": "Compléter mon dossier avec de nouvelles pièces",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1272,9 +1196,7 @@
     "/api/me/admissions/documents/:id/file": {
       "get": {
         "summary": "Télécharger une pièce de mon dossier",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1313,14 +1235,10 @@
     "/api/admin/admissions": {
       "get": {
         "summary": "Dossiers d’admission à examiner (scolarité)",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "admissions:read"
-            ]
+            "sessionCookie": ["admissions:read"]
           }
         ],
         "responses": {
@@ -1356,14 +1274,10 @@
     "/api/admin/admissions/:id": {
       "get": {
         "summary": "Détail d’un dossier d’admission",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "admissions:read"
-            ]
+            "sessionCookie": ["admissions:read"]
           }
         ],
         "responses": {
@@ -1400,14 +1314,10 @@
     "/api/admin/admission-documents/:id/file": {
       "get": {
         "summary": "Ouvrir une pièce versée par un candidat",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "admissions:read"
-            ]
+            "sessionCookie": ["admissions:read"]
           }
         ],
         "responses": {
@@ -1444,14 +1354,10 @@
     "/api/admin/admission-documents/:id": {
       "patch": {
         "summary": "Accepter une pièce, ou la refuser avec un motif",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "admissions:decide"
-            ]
+            "sessionCookie": ["admissions:decide"]
           }
         ],
         "responses": {
@@ -1496,14 +1402,10 @@
     "/api/admin/admissions/:id/decision": {
       "post": {
         "summary": "Décider d’un dossier : admission validée, ou refus motivé",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "admissions:decide"
-            ]
+            "sessionCookie": ["admissions:decide"]
           }
         ],
         "responses": {
@@ -1548,9 +1450,7 @@
     "/api/me/orders": {
       "post": {
         "summary": "Créer une commande de règlement (montant fixé par le serveur) ; une commande identique ouverte est renvoyée",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1587,9 +1487,7 @@
       },
       "get": {
         "summary": "Mes commandes de règlement et leur état",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1620,9 +1518,7 @@
     "/api/me/orders/:publicId": {
       "get": {
         "summary": "Une de mes commandes (suivi du règlement)",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1661,9 +1557,7 @@
     "/api/me/orders/:publicId/cancel": {
       "post": {
         "summary": "Annuler ma commande non réglée",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1702,9 +1596,7 @@
     "/api/me/orders/:publicId/transfer-proof": {
       "post": {
         "summary": "Transmettre le justificatif d’un virement bancaire",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1751,9 +1643,7 @@
     "/api/me/payments": {
       "get": {
         "summary": "Mes règlements encaissés et leurs reçus",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1784,9 +1674,7 @@
     "/api/me/payments/:id/receipt.pdf": {
       "get": {
         "summary": "Reçu officiel au format PDF",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1825,9 +1713,7 @@
     "/api/me/invoices/:id.pdf": {
       "get": {
         "summary": "Facture au format PDF",
-        "tags": [
-          "Espace personnel"
-        ],
+        "tags": ["Espace personnel"],
         "security": [
           {
             "sessionCookie": []
@@ -1866,9 +1752,7 @@
     "/api/payments/sandbox/:publicId": {
       "get": {
         "summary": "Prestataire simulé : récapitulatif du paiement d’essai (démonstration et tests uniquement)",
-        "tags": [
-          "Prestataire simulé"
-        ],
+        "tags": ["Prestataire simulé"],
         "security": [],
         "responses": {
           "400": {
@@ -1901,9 +1785,7 @@
       },
       "post": {
         "summary": "Prestataire simulé : issue du paiement d’essai, puis notification signée à la plateforme",
-        "tags": [
-          "Prestataire simulé"
-        ],
+        "tags": ["Prestataire simulé"],
         "security": [],
         "responses": {
           "400": {
@@ -1946,14 +1828,10 @@
     "/api/admin/orders": {
       "get": {
         "summary": "Commandes de règlement (service financier)",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "finance:read"
-            ]
+            "sessionCookie": ["finance:read"]
           }
         ],
         "responses": {
@@ -1989,14 +1867,10 @@
     "/api/admin/orders/:id/confirm-transfer": {
       "post": {
         "summary": "Encaisser un virement constaté sur le relevé bancaire",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "finance:confirm_transfer"
-            ]
+            "sessionCookie": ["finance:confirm_transfer"]
           }
         ],
         "responses": {
@@ -2041,14 +1915,10 @@
     "/api/admin/transfers": {
       "get": {
         "summary": "Justificatifs de virement transmis par les étudiants",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "finance:read"
-            ]
+            "sessionCookie": ["finance:read"]
           }
         ],
         "responses": {
@@ -2084,14 +1954,10 @@
     "/api/admin/transfers/:id/file": {
       "get": {
         "summary": "Ouvrir un justificatif de virement",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "finance:read"
-            ]
+            "sessionCookie": ["finance:read"]
           }
         ],
         "responses": {
@@ -2128,14 +1994,10 @@
     "/api/admin/transfers/:id/accept": {
       "post": {
         "summary": "Accepter un justificatif : le règlement est encaissé",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "finance:confirm_transfer"
-            ]
+            "sessionCookie": ["finance:confirm_transfer"]
           }
         ],
         "responses": {
@@ -2180,14 +2042,10 @@
     "/api/admin/transfers/:id/reject": {
       "post": {
         "summary": "Refuser un justificatif, avec un motif communiqué à l’étudiant",
-        "tags": [
-          "Administration"
-        ],
+        "tags": ["Administration"],
         "security": [
           {
-            "sessionCookie": [
-              "finance:confirm_transfer"
-            ]
+            "sessionCookie": ["finance:confirm_transfer"]
           }
         ],
         "responses": {
@@ -2232,9 +2090,7 @@
     "/api/lms/programs/:programId/room": {
       "get": {
         "summary": "Salle de cours d’une formation : leçons ouvertes au compte, état, verrous",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2273,9 +2129,7 @@
     "/api/lms/lessons/:id": {
       "get": {
         "summary": "Contenu d’une leçon (accessible et déverrouillée seulement)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2314,9 +2168,7 @@
     "/api/lms/lessons/:id/document": {
       "get": {
         "summary": "Document protégé d’une leçon",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2355,9 +2207,7 @@
     "/api/lms/lessons/:id/complete": {
       "post": {
         "summary": "Valider une leçon (temps de suivi constaté par le serveur)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2396,9 +2246,7 @@
     "/api/lms/lessons/:id/quiz-attempts": {
       "post": {
         "summary": "Soumettre une auto-évaluation (formative : aucune validation académique)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2445,9 +2293,7 @@
     "/api/lms/lessons/:id/quiz-attempts/latest": {
       "get": {
         "summary": "Relire le corrigé de sa dernière auto-évaluation",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2486,9 +2332,7 @@
     "/api/lms/attendance/sessions": {
       "post": {
         "summary": "Ouvrir le suivi de présence d’une leçon",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2527,9 +2371,7 @@
     "/api/lms/attendance/sessions/:id/heartbeat": {
       "post": {
         "summary": "Signaler sa présence : le navigateur annonce son état, le serveur mesure le temps",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -2576,9 +2418,7 @@
     "/api/lms/attendance/sessions/:id/end": {
       "post": {
         "summary": "Terminer le suivi de présence d’une leçon",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -2617,9 +2457,7 @@
     "/api/lms/attendance/challenges/:id/response": {
       "post": {
         "summary": "Répondre à un contrôle de présence",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -2666,9 +2504,7 @@
     "/api/lms/attendance/challenges/:id/capture": {
       "post": {
         "summary": "Transmettre l’image d’un contrôle de présence (JPEG, PNG, WebP ; 200 Ko maximum)",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -2707,9 +2543,7 @@
     "/api/lms/security-alert": {
       "post": {
         "summary": "Signaler un comportement anormal du lecteur de cours",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2748,9 +2582,7 @@
     "/api/lms/stream/:token": {
       "get": {
         "summary": "Diffusion signée d’une vidéo (billet court, lecture en ligne, aucune remise de fichier)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [],
         "responses": {
           "400": {
@@ -2777,9 +2609,7 @@
     "/api/lms/lessons/:id/stream-ticket": {
       "post": {
         "summary": "Demander un billet de diffusion signé pour la vidéo d’une leçon",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2818,9 +2648,7 @@
     "/api/lms/scorm/:packageId": {
       "get": {
         "summary": "Lancer un contenu SCORM (coquille hôte avec API JavaScript)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2859,9 +2687,7 @@
     "/api/lms/scorm/:packageId/files/*splat": {
       "get": {
         "summary": "Fichier d’un contenu SCORM déployé",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2900,9 +2726,7 @@
     "/api/lms/scorm/:packageId/runtime": {
       "post": {
         "summary": "Runtime SCORM : lecture et enregistrement des déclarations du SCO",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2949,9 +2773,7 @@
     "/api/lms/programs/:programId/webinars": {
       "get": {
         "summary": "Webinaires de la formation, vus d’un inscrit",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -2990,9 +2812,7 @@
     "/api/lms/programs/:programId/messages": {
       "get": {
         "summary": "Ma messagerie avec l’équipe de la formation",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -3029,9 +2849,7 @@
       },
       "post": {
         "summary": "Écrire à l’équipe de la formation",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -3078,9 +2896,7 @@
     "/api/me/conversations": {
       "get": {
         "summary": "Mes messageries, formations confondues",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -3111,9 +2927,7 @@
     "/api/teaching/programs/:programId": {
       "get": {
         "summary": "Formation vue de son équipe : modules, leçons, brouillons",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3152,9 +2966,7 @@
     "/api/teaching/programs/:programId/modules": {
       "post": {
         "summary": "Ajouter un module à la formation",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3201,9 +3013,7 @@
     "/api/teaching/modules/:moduleId": {
       "patch": {
         "summary": "Modifier un module (titre, ordre, déverrouillage, contenu SCORM)",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3248,9 +3058,7 @@
       },
       "delete": {
         "summary": "Supprimer un module vide",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3289,9 +3097,7 @@
     "/api/teaching/modules/:moduleId/lessons": {
       "post": {
         "summary": "Ajouter une leçon à un module",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3338,9 +3144,7 @@
     "/api/teaching/lessons/:lessonId": {
       "patch": {
         "summary": "Modifier une leçon : titre, ordre, état, contenu",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3385,9 +3189,7 @@
       },
       "delete": {
         "summary": "Supprimer une leçon",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3426,9 +3228,7 @@
     "/api/teaching/lessons/:lessonId/video": {
       "post": {
         "summary": "Verser la vidéo MP4 d’une leçon (chiffrée au repos)",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3467,9 +3267,7 @@
     "/api/teaching/lessons/:lessonId/document": {
       "post": {
         "summary": "Verser le document PDF d’une leçon (chiffré au repos)",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3508,9 +3306,7 @@
     "/api/teaching/programs/:programId/scorm": {
       "post": {
         "summary": "Verser un colis SCORM 1.2/2004 (zip, manifeste vérifié)",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3549,9 +3345,7 @@
     "/api/teaching/scorm/:packageId": {
       "delete": {
         "summary": "Retirer un colis SCORM non attaché",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3590,9 +3384,7 @@
     "/api/teaching/scorm/:packageId/attempts": {
       "get": {
         "summary": "Suivi des essais d’un colis SCORM",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3631,9 +3423,7 @@
     "/api/teaching/scorm/:packageId/attempts.csv": {
       "get": {
         "summary": "Exporter le suivi des essais SCORM (CSV)",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3672,9 +3462,7 @@
     "/api/teaching/programs/:programId/webinars": {
       "get": {
         "summary": "Webinaires de la formation, tels que l’équipe les voit",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3711,9 +3499,7 @@
       },
       "post": {
         "summary": "Planifier un webinaire",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3760,9 +3546,7 @@
     "/api/teaching/webinars/:webinarId": {
       "patch": {
         "summary": "Modifier un webinaire : horaire, lien, état",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3807,9 +3591,7 @@
       },
       "delete": {
         "summary": "Supprimer un webinaire planifié",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3848,9 +3630,7 @@
     "/api/teaching/webinars/:webinarId/recording": {
       "post": {
         "summary": "Déposer l’enregistrement MP4 d’un webinaire",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3889,9 +3669,7 @@
     "/api/teaching/programs/:programId/conversations": {
       "get": {
         "summary": "Messageries des étudiants de la formation",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3930,9 +3708,7 @@
     "/api/teaching/programs/:programId/conversations/:studentId": {
       "get": {
         "summary": "Lire le fil d’un étudiant",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -3969,9 +3745,7 @@
       },
       "post": {
         "summary": "Répondre à un étudiant",
-        "tags": [
-          "Portail enseignant"
-        ],
+        "tags": ["Portail enseignant"],
         "security": [
           {
             "sessionCookie": []
@@ -4018,9 +3792,7 @@
     "/api/lms/programs/:programId/forum": {
       "get": {
         "summary": "Discussions du forum d’une formation",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -4058,9 +3830,7 @@
     "/api/lms/programs/:programId/forum/threads": {
       "post": {
         "summary": "Ouvrir une discussion",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -4107,9 +3877,7 @@
     "/api/lms/forum/threads/:id": {
       "get": {
         "summary": "Messages d’une discussion",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -4147,9 +3915,7 @@
     "/api/lms/forum/threads/:id/posts": {
       "post": {
         "summary": "Répondre dans une discussion",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -4196,9 +3962,7 @@
     "/api/lms/forum/threads/:id/moderation": {
       "post": {
         "summary": "Épingler ou fermer une discussion (modération)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -4245,9 +4009,7 @@
     "/api/lms/forum/posts/:id": {
       "patch": {
         "summary": "Modifier son message (dans le quart d’heure)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -4292,9 +4054,7 @@
       },
       "delete": {
         "summary": "Retirer son message, ou un message quelconque (modération)",
-        "tags": [
-          "Salle de cours"
-        ],
+        "tags": ["Salle de cours"],
         "security": [
           {
             "sessionCookie": []
@@ -4333,9 +4093,7 @@
     "/api/me/attendance-consent": {
       "post": {
         "summary": "Donner ou retirer son accord au contrôle d’assiduité par webcam",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -4374,9 +4132,7 @@
     "/api/me/attendance": {
       "get": {
         "summary": "Son propre suivi d’assiduité dans une formation",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -4414,9 +4170,7 @@
     "/api/me/attendance/sessions/:id": {
       "get": {
         "summary": "Détail de l’une de ses séances de suivi",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -4455,9 +4209,7 @@
     "/api/me/attendance/challenges/:id/capture": {
       "get": {
         "summary": "Image de l’un de ses contrôles de présence",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
             "sessionCookie": []
@@ -4496,14 +4248,10 @@
     "/api/attendance/programs/:programId/students": {
       "get": {
         "summary": "Rapport d’assiduité d’une formation, étudiant par étudiant",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
-            "sessionCookie": [
-              "attendance:read_own"
-            ]
+            "sessionCookie": ["attendance:read_own"]
           }
         ],
         "responses": {
@@ -4539,14 +4287,10 @@
     "/api/attendance/enrollments/:id/sessions": {
       "get": {
         "summary": "Séances de suivi d’un inscrit dans une formation",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
-            "sessionCookie": [
-              "attendance:read_own"
-            ]
+            "sessionCookie": ["attendance:read_own"]
           }
         ],
         "responses": {
@@ -4582,14 +4326,10 @@
     "/api/attendance/sessions/:id": {
       "get": {
         "summary": "Détail d’une séance de suivi : chronologie et contrôles de présence",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
-            "sessionCookie": [
-              "attendance:read_own"
-            ]
+            "sessionCookie": ["attendance:read_own"]
           }
         ],
         "responses": {
@@ -4626,14 +4366,10 @@
     "/api/attendance/challenges/:id/capture": {
       "get": {
         "summary": "Image d’un contrôle de présence",
-        "tags": [
-          "Assiduité"
-        ],
+        "tags": ["Assiduité"],
         "security": [
           {
-            "sessionCookie": [
-              "attendance:read_own"
-            ]
+            "sessionCookie": ["attendance:read_own"]
           }
         ],
         "responses": {
@@ -4670,9 +4406,7 @@
     "/api/exam/sessions": {
       "get": {
         "summary": "Sessions d’examen, d’une formation ou de toutes",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -4708,14 +4442,10 @@
       },
       "post": {
         "summary": "Planifier une session d’examen en présentiel",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "exams:manage"
-            ]
+            "sessionCookie": ["exams:manage"]
           }
         ],
         "responses": {
@@ -4752,9 +4482,7 @@
     "/api/exam/sessions/:sessionId": {
       "get": {
         "summary": "Détail d’une session d’examen",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -4791,14 +4519,10 @@
       },
       "patch": {
         "summary": "Modifier une session ; ses inscrits sont convoqués à nouveau si la date ou le lieu change",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "exams:manage"
-            ]
+            "sessionCookie": ["exams:manage"]
           }
         ],
         "responses": {
@@ -4843,14 +4567,10 @@
     "/api/exam/sessions/:sessionId/status": {
       "post": {
         "summary": "Démarrer, clore ou annuler une session",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "exams:manage"
-            ]
+            "sessionCookie": ["exams:manage"]
           }
         ],
         "responses": {
@@ -4895,14 +4615,10 @@
     "/api/exam/sessions/:sessionId/publish": {
       "post": {
         "summary": "Publier les résultats d’une session close et entièrement notée",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "exams:manage"
-            ]
+            "sessionCookie": ["exams:manage"]
           }
         ],
         "responses": {
@@ -4939,9 +4655,7 @@
     "/api/exam/sessions/:sessionId/registrations": {
       "get": {
         "summary": "Inscrits d’une session, pour la feuille d’émargement et les notes",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -4977,14 +4691,10 @@
       },
       "post": {
         "summary": "Inscrire un candidat à la session (scolarité)",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "exams:manage"
-            ]
+            "sessionCookie": ["exams:manage"]
           }
         ],
         "responses": {
@@ -5029,9 +4739,7 @@
     "/api/exam/sessions/:sessionId/candidates": {
       "get": {
         "summary": "Inscrits à la formation qu’on peut encore inscrire à la session",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5069,9 +4777,7 @@
     "/api/exam/sessions/:sessionId/attendance-sheet": {
       "get": {
         "summary": "Feuille d’émargement au format PDF",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5110,14 +4816,10 @@
     "/api/exam/sessions/:sessionId/registrations/:userId": {
       "delete": {
         "summary": "Annuler l’inscription d’un candidat (scolarité)",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "exams:manage"
-            ]
+            "sessionCookie": ["exams:manage"]
           }
         ],
         "responses": {
@@ -5154,9 +4856,7 @@
     "/api/exam/sessions/:sessionId/attendance": {
       "post": {
         "summary": "Constater les présences depuis la feuille d’émargement signée",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5203,9 +4903,7 @@
     "/api/exam/registrations/:registrationId/grade": {
       "post": {
         "summary": "Saisir ou corriger la note d’un candidat présent",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5252,14 +4950,10 @@
     "/api/exam/registrations/:registrationId/validate": {
       "post": {
         "summary": "Valider une évaluation et délivrer son document signé",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "certificates:issue"
-            ]
+            "sessionCookie": ["certificates:issue"]
           }
         ],
         "responses": {
@@ -5296,14 +4990,10 @@
     "/api/exam/registrations/:registrationId/certificate": {
       "post": {
         "summary": "Délivrer le document d’une évaluation validée (émission manuelle)",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
-            "sessionCookie": [
-              "certificates:issue"
-            ]
+            "sessionCookie": ["certificates:issue"]
           }
         ],
         "responses": {
@@ -5340,9 +5030,7 @@
     "/api/me/exams": {
       "get": {
         "summary": "Sessions d’examen à venir de mes formations, et mes conditions",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5373,9 +5061,7 @@
     "/api/me/exams/:sessionId/register": {
       "post": {
         "summary": "S’inscrire à une session d’examen ; la convocation part par e-mail",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5412,9 +5098,7 @@
       },
       "delete": {
         "summary": "Se désister d’une session d’examen",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5453,9 +5137,7 @@
     "/api/me/exam-registrations": {
       "get": {
         "summary": "Mes inscriptions aux examens, résultats compris une fois publiés",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5486,9 +5168,7 @@
     "/api/me/exam-registrations/:registrationId/convocation": {
       "get": {
         "summary": "Ma convocation au format PDF",
-        "tags": [
-          "Examens"
-        ],
+        "tags": ["Examens"],
         "security": [
           {
             "sessionCookie": []
@@ -5527,9 +5207,7 @@
     "/api/me/certificates": {
       "get": {
         "summary": "Mes diplômes, certificats et attestations",
-        "tags": [
-          "Certificats"
-        ],
+        "tags": ["Certificats"],
         "security": [
           {
             "sessionCookie": []
@@ -5560,9 +5238,7 @@
     "/api/me/certificates/:id/pdf": {
       "get": {
         "summary": "Télécharger un de mes documents signés",
-        "tags": [
-          "Certificats"
-        ],
+        "tags": ["Certificats"],
         "security": [
           {
             "sessionCookie": []
@@ -5601,9 +5277,7 @@
     "/api/me/attestations": {
       "post": {
         "summary": "Demander mon attestation d’assiduité (voie d’audit)",
-        "tags": [
-          "Certificats"
-        ],
+        "tags": ["Certificats"],
         "security": [
           {
             "sessionCookie": []
@@ -5642,14 +5316,10 @@
     "/api/certificates": {
       "get": {
         "summary": "Registre des documents délivrés d’une formation",
-        "tags": [
-          "Certificats"
-        ],
+        "tags": ["Certificats"],
         "security": [
           {
-            "sessionCookie": [
-              "certificates:issue"
-            ]
+            "sessionCookie": ["certificates:issue"]
           }
         ],
         "responses": {
@@ -5685,14 +5355,10 @@
     "/api/certificates/attestations": {
       "post": {
         "summary": "Délivrer l’attestation d’assiduité d’un auditeur",
-        "tags": [
-          "Certificats"
-        ],
+        "tags": ["Certificats"],
         "security": [
           {
-            "sessionCookie": [
-              "certificates:issue"
-            ]
+            "sessionCookie": ["certificates:issue"]
           }
         ],
         "responses": {
@@ -5729,14 +5395,10 @@
     "/api/certificates/:id/revoke": {
       "post": {
         "summary": "Révoquer un document délivré, avec motif",
-        "tags": [
-          "Certificats"
-        ],
+        "tags": ["Certificats"],
         "security": [
           {
-            "sessionCookie": [
-              "certificates:revoke"
-            ]
+            "sessionCookie": ["certificates:revoke"]
           }
         ],
         "responses": {
@@ -5781,9 +5443,7 @@
     "/api/verify/key": {
       "get": {
         "summary": "Clé publique de signature des documents, pour vérifier hors plateforme",
-        "tags": [
-          "Vérification"
-        ],
+        "tags": ["Vérification"],
         "security": [],
         "responses": {
           "400": {
@@ -5810,9 +5470,7 @@
     "/api/verify/:code": {
       "get": {
         "summary": "Vérifier publiquement un diplôme, un certificat ou une attestation",
-        "tags": [
-          "Vérification"
-        ],
+        "tags": ["Vérification"],
         "security": [],
         "responses": {
           "400": {
@@ -5847,14 +5505,10 @@
     "/api/admin/users": {
       "get": {
         "summary": "Comptes : recherche, filtres, pagination",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:read"
-            ]
+            "sessionCookie": ["users:read"]
           }
         ],
         "responses": {
@@ -5888,14 +5542,10 @@
       },
       "post": {
         "summary": "Ouvrir un compte et convier son titulaire à choisir son mot de passe",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:manage"
-            ]
+            "sessionCookie": ["users:manage"]
           }
         ],
         "responses": {
@@ -5932,14 +5582,10 @@
     "/api/admin/users/:userId": {
       "get": {
         "summary": "Fiche d’un compte : inscriptions, résultats, documents, dossier, encaissements",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:read"
-            ]
+            "sessionCookie": ["users:read"]
           }
         ],
         "responses": {
@@ -5974,14 +5620,10 @@
       },
       "patch": {
         "summary": "Modifier l’identité, le rôle ou la fiche d’enseignant d’un compte",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:manage"
-            ]
+            "sessionCookie": ["users:manage"]
           }
         ],
         "responses": {
@@ -6026,14 +5668,10 @@
     "/api/admin/users/:userId/status": {
       "post": {
         "summary": "Activer ou désactiver un compte (motif exigé pour désactiver)",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:manage"
-            ]
+            "sessionCookie": ["users:manage"]
           }
         ],
         "responses": {
@@ -6078,14 +5716,10 @@
     "/api/admin/users/:userId/academic-status": {
       "post": {
         "summary": "Corriger le statut académique d’un compte",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:manage"
-            ]
+            "sessionCookie": ["users:manage"]
           }
         ],
         "responses": {
@@ -6130,14 +5764,10 @@
     "/api/admin/users/:userId/sessions/revoke": {
       "post": {
         "summary": "Fermer toutes les sessions ouvertes d’un compte",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:manage"
-            ]
+            "sessionCookie": ["users:manage"]
           }
         ],
         "responses": {
@@ -6174,14 +5804,10 @@
     "/api/admin/users/:userId/invitation": {
       "post": {
         "summary": "Renvoyer l’invitation à choisir son mot de passe",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:manage"
-            ]
+            "sessionCookie": ["users:manage"]
           }
         ],
         "responses": {
@@ -6218,14 +5844,10 @@
     "/api/admin/users/:userId/anonymize": {
       "post": {
         "summary": "Anonymiser un compte : effacer ses données personnelles (irréversible)",
-        "tags": [
-          "Administration — Comptes"
-        ],
+        "tags": ["Administration — Comptes"],
         "security": [
           {
-            "sessionCookie": [
-              "users:manage"
-            ]
+            "sessionCookie": ["users:manage"]
           }
         ],
         "responses": {
@@ -6270,14 +5892,10 @@
     "/api/admin/settings": {
       "get": {
         "summary": "Réglages de la plateforme, avec leur nature et la version lue",
-        "tags": [
-          "Administration — Réglages"
-        ],
+        "tags": ["Administration — Réglages"],
         "security": [
           {
-            "sessionCookie": [
-              "settings:manage"
-            ]
+            "sessionCookie": ["settings:manage"]
           }
         ],
         "responses": {
@@ -6304,14 +5922,10 @@
       },
       "patch": {
         "summary": "Modifier des réglages (modification partielle, version lue exigée)",
-        "tags": [
-          "Administration — Réglages"
-        ],
+        "tags": ["Administration — Réglages"],
         "security": [
           {
-            "sessionCookie": [
-              "settings:manage"
-            ]
+            "sessionCookie": ["settings:manage"]
           }
         ],
         "responses": {
@@ -6348,14 +5962,10 @@
     "/api/admin/audit-logs": {
       "get": {
         "summary": "Journal des actions d’administration",
-        "tags": [
-          "Administration — Journaux"
-        ],
+        "tags": ["Administration — Journaux"],
         "security": [
           {
-            "sessionCookie": [
-              "audit:read"
-            ]
+            "sessionCookie": ["audit:read"]
           }
         ],
         "responses": {
@@ -6391,14 +6001,10 @@
     "/api/admin/security-logs": {
       "get": {
         "summary": "Journal des événements de sécurité",
-        "tags": [
-          "Administration — Journaux"
-        ],
+        "tags": ["Administration — Journaux"],
         "security": [
           {
-            "sessionCookie": [
-              "logs:security:read"
-            ]
+            "sessionCookie": ["logs:security:read"]
           }
         ],
         "responses": {
@@ -6434,14 +6040,10 @@
     "/api/admin/email-jobs": {
       "get": {
         "summary": "File d’envoi des e-mails : état de chaque message",
-        "tags": [
-          "Administration — Journaux"
-        ],
+        "tags": ["Administration — Journaux"],
         "security": [
           {
-            "sessionCookie": [
-              "logs:email:read"
-            ]
+            "sessionCookie": ["logs:email:read"]
           }
         ],
         "responses": {
@@ -6477,14 +6079,10 @@
     "/api/admin/email-jobs/:jobId/retry": {
       "post": {
         "summary": "Relancer l’envoi d’un message échoué ou annulé",
-        "tags": [
-          "Administration — Journaux"
-        ],
+        "tags": ["Administration — Journaux"],
         "security": [
           {
-            "sessionCookie": [
-              "logs:email:read"
-            ]
+            "sessionCookie": ["logs:email:read"]
           }
         ],
         "responses": {
@@ -6521,9 +6119,7 @@
     "/api/admin/dashboard": {
       "get": {
         "summary": "Tableau de bord : revenus, inscriptions, assiduité, activité (temps réel)",
-        "tags": [
-          "Administration — Tableau de bord et exports"
-        ],
+        "tags": ["Administration — Tableau de bord et exports"],
         "security": [
           {
             "sessionCookie": []
@@ -6554,9 +6150,7 @@
     "/api/admin/dashboard.pdf": {
       "get": {
         "summary": "Synthèse du tableau de bord au format PDF",
-        "tags": [
-          "Administration — Tableau de bord et exports"
-        ],
+        "tags": ["Administration — Tableau de bord et exports"],
         "security": [
           {
             "sessionCookie": []
@@ -6587,14 +6181,10 @@
     "/api/admin/exports/payments.csv": {
       "get": {
         "summary": "Export comptable des encaissements (CSV)",
-        "tags": [
-          "Administration — Tableau de bord et exports"
-        ],
+        "tags": ["Administration — Tableau de bord et exports"],
         "security": [
           {
-            "sessionCookie": [
-              "finance:export"
-            ]
+            "sessionCookie": ["finance:export"]
           }
         ],
         "responses": {
@@ -6623,14 +6213,10 @@
     "/api/admin/exports/enrollments.csv": {
       "get": {
         "summary": "Export des inscriptions et de leur suivi (CSV)",
-        "tags": [
-          "Administration — Tableau de bord et exports"
-        ],
+        "tags": ["Administration — Tableau de bord et exports"],
         "security": [
           {
-            "sessionCookie": [
-              "students:read_all"
-            ]
+            "sessionCookie": ["students:read_all"]
           }
         ],
         "responses": {
@@ -6659,9 +6245,7 @@
     "/api/webhooks/resend": {
       "post": {
         "summary": "Notifications de Resend (rebonds, plaintes) ; signature vérifiée",
-        "tags": [
-          "Webhooks"
-        ],
+        "tags": ["Webhooks"],
         "security": [],
         "responses": {
           "400": {
@@ -6688,9 +6272,7 @@
     "/api/webhooks/payments/sandbox": {
       "post": {
         "summary": "Règlements annoncés par le prestataire simulé ; signature vérifiée (démonstration et tests)",
-        "tags": [
-          "Webhooks"
-        ],
+        "tags": ["Webhooks"],
         "security": [],
         "responses": {
           "400": {
@@ -6717,9 +6299,7 @@
     "/api/webhooks/payments/stripe": {
       "post": {
         "summary": "Règlements annoncés par Stripe ; signature vérifiée",
-        "tags": [
-          "Webhooks"
-        ],
+        "tags": ["Webhooks"],
         "security": [],
         "responses": {
           "400": {

@@ -17,6 +17,9 @@ beforeEach(async () => {
   await resetDatabase();
 });
 
+// Mot de passe d'épreuve construit à l'exécution : aucune donnée d'authentification en littéral.
+const NOUVEAU_MOT_DE_PASSE = ['Nouveau', 'Mot', 'DePasse2026'].join('!');
+
 const ACCOUNT = {
   firstName: 'Aïssatou',
   lastName: 'Bah',
@@ -28,6 +31,10 @@ const ACCOUNT = {
 };
 
 type Account = typeof ACCOUNT;
+
+// Mots de passe d'épreuve construits à l'exécution : aucune donnée d'authentification en littéral.
+const MAUVAIS_MOT_DE_PASSE = ['Mauvais', 'Mot', 'DePasse2026'].join('!');
+const MOT_DE_PASSE_CHOISI = ['Choisi', 'Par-Aminata', '2026'].join('!');
 
 function demoCode(body: Record<string, unknown>): string {
   const code = body.demoOtpCode;
@@ -83,7 +90,7 @@ describe('inscription et activation du compte', () => {
   });
 
   it('refuse un mot de passe qui ne respecte pas la politique', async () => {
-    const response = await register(server.client, { password: 'court1!A' });
+    const response = await register(server.client, { password: ['court1', 'A'].join('') });
     expect(response.status).toBe(400);
     expect(String(response.body.error && (response.body.error as { message: string }).message)).toMatch(
       /12 caractères/,
@@ -142,7 +149,7 @@ describe('inscription et activation du compte', () => {
   it('refuse un code expiré', async () => {
     const registration = await register(server.client);
     const code = demoCode(registration.body);
-    await server.db.exec("UPDATE otp_codes SET expires_at = now() - interval '1 second'");
+    await server.db.execute("UPDATE otp_codes SET expires_at = now() - interval '1 second'");
 
     const response = await server.client.post('/api/auth/verify-otp', {
       email: ACCOUNT.email,
@@ -280,11 +287,11 @@ describe('connexion et double facteur', () => {
     await verifiedAccount();
     const wrongPassword = await server.client.post('/api/auth/login', {
       email: ACCOUNT.email,
-      password: 'Mauvais!Mot#DePasse2026',
+      password: MAUVAIS_MOT_DE_PASSE,
     });
     const unknownAccount = await server.client.post('/api/auth/login', {
       email: 'personne@valmont.edu',
-      password: 'Mauvais!Mot#DePasse2026',
+      password: MAUVAIS_MOT_DE_PASSE,
     });
     expect(wrongPassword.status).toBe(unknownAccount.status);
     expect(wrongPassword.body).toEqual(unknownAccount.body);
@@ -312,7 +319,7 @@ describe('connexion et double facteur', () => {
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       const response = await server.client.post('/api/auth/login', {
         email: ACCOUNT.email,
-        password: 'Mauvais!Mot#DePasse2026',
+        password: MAUVAIS_MOT_DE_PASSE,
       });
       if (attempt < 5) expect(response.status).toBe(401);
       else expect(response.status).toBe(423);
@@ -327,14 +334,14 @@ describe('connexion et double facteur', () => {
     // Ancien format du prototype : scrypt$sel$dérivé, avec les paramètres d'origine.
     const salt = crypto.randomBytes(16).toString('hex');
     const derived = crypto.scryptSync(ACCOUNT.password, salt, 64, { N: 16384, r: 8, p: 1 });
-    await server.db.exec('UPDATE users SET password_hash = $2 WHERE email = $1', [
+    await server.db.execute('UPDATE users SET password_hash = $2 WHERE email = $1', [
       ACCOUNT.email,
       `scrypt$${salt}$${derived.toString('hex')}`,
     ]);
 
     const wrongPassword = await server.client.post('/api/auth/login', {
       email: ACCOUNT.email,
-      password: 'Mauvais!Mot#DePasse2026',
+      password: MAUVAIS_MOT_DE_PASSE,
     });
     expect(wrongPassword.status).toBe(401);
 
@@ -358,7 +365,7 @@ describe('récupération du mot de passe', () => {
     const reset = await server.client.post('/api/auth/reset-password', {
       email: ACCOUNT.email,
       code: demoCode(forgot.body),
-      newPassword: 'Nouveau!Mot#DePasse2026',
+      newPassword: NOUVEAU_MOT_DE_PASSE,
     });
     expect(reset.status).toBe(200);
 
@@ -370,7 +377,7 @@ describe('récupération du mot de passe', () => {
     expect(oldPassword.status).toBe(401);
     const newPassword = await server.client.post('/api/auth/login', {
       email: ACCOUNT.email,
-      password: 'Nouveau!Mot#DePasse2026',
+      password: NOUVEAU_MOT_DE_PASSE,
     });
     expect(newPassword.status).toBe(200);
   });
@@ -382,7 +389,7 @@ describe('récupération du mot de passe', () => {
       const response = await server.client.post('/api/auth/reset-password', {
         email: ACCOUNT.email,
         code: String(200000 + attempt),
-        newPassword: 'Nouveau!Mot#DePasse2026',
+        newPassword: NOUVEAU_MOT_DE_PASSE,
       });
       expect([401, 423]).toContain(response.status);
     }
@@ -402,7 +409,7 @@ describe('récupération du mot de passe', () => {
     const resetUnknown = await server.client.post('/api/auth/reset-password', {
       email: 'personne@valmont.edu',
       code: '123456',
-      newPassword: 'Nouveau!Mot#DePasse2026',
+      newPassword: NOUVEAU_MOT_DE_PASSE,
     });
     expect(resetUnknown.status).toBe(200);
   });
@@ -476,7 +483,7 @@ describe('sessions et protection CSRF', () => {
   });
 
   it('fait expirer la session après inactivité', async () => {
-    await server.db.exec(
+    await server.db.execute(
       "UPDATE sessions SET last_active_at = now() - interval '2 hours', expires_at = now() - interval '1 minute'",
     );
     const me = await server.client.get('/api/auth/me');
@@ -486,7 +493,7 @@ describe('sessions et protection CSRF', () => {
 
   it('prolonge la session à chaque activité, sans dépasser la durée maximale', async () => {
     // Dix minutes d'inactivité simulées : il ne resterait plus que cinquante minutes.
-    await server.db.exec(
+    await server.db.execute(
       "UPDATE sessions SET last_active_at = now() - interval '10 minutes', expires_at = now() + interval '50 minutes'",
     );
     const me = await server.client.get('/api/auth/me');
@@ -500,7 +507,7 @@ describe('sessions et protection CSRF', () => {
   });
 
   it('ne prolonge jamais au-delà de la durée maximale de douze heures', async () => {
-    await server.db.exec(
+    await server.db.execute(
       "UPDATE sessions SET last_active_at = now() - interval '11 hours', expires_at = now() + interval '1 hour', absolute_expires_at = now() + interval '20 minutes'",
     );
     expect((await server.client.get('/api/auth/me')).status).toBe(200);

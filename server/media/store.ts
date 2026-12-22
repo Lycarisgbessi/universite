@@ -114,7 +114,7 @@ export async function deleteMedia(db: Db, mediaId: number): Promise<boolean> {
   const record = await findMedia(db, mediaId);
   if (!record) return false;
   await fs.promises.rm(dataPath(record.storage_path), { force: true });
-  const result = await db.exec('DELETE FROM media_assets WHERE id = $1', [mediaId]);
+  const result = await db.execute('DELETE FROM media_assets WHERE id = $1', [mediaId]);
   return (result.rowCount ?? 0) > 0;
 }
 

@@ -491,7 +491,7 @@ describe('virement bancaire', () => {
       [student.id, program.id],
     );
     const id = enrollment!.id;
-    await server.db.exec(
+    await server.db.execute(
       `INSERT INTO installments (enrollment_id, user_id, program_id, installment_index, label, amount_gnf, due_at, status)
        VALUES ($1, $2, $3, 2, 'Échéance 2 / 3 — Scolarité', 200000, now() - interval '20 days', 'pending')`,
       [id, student.id, program.id],
@@ -516,7 +516,7 @@ describe('virement bancaire', () => {
     });
 
     // Situation régularisée : le passage périodique rétablit l'accès.
-    await server.db.exec("UPDATE installments SET status = 'paid' WHERE enrollment_id = $1", [id]);
+    await server.db.execute("UPDATE installments SET status = 'paid' WHERE enrollment_id = $1", [id]);
     expect(await sweepEnrollmentBlocking(server.db, DEFAULT_SETTINGS)).toEqual({ blocked: 0, unblocked: 1 });
     expect(await server.db.one('SELECT status, blocked_reason FROM enrollments WHERE id = $1', [id])).toEqual({
       status: 'active',

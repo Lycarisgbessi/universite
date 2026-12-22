@@ -170,16 +170,16 @@ export async function updateModule(
   const nextDescription = input.description ?? row.description;
   const nextSequential = input.sequentialUnlock ?? row.sequential_unlock;
   const nextScorm = input.scormPackageId === undefined ? row.scorm_package_id : input.scormPackageId;
-  await db.exec(
+  await db.execute(
     `UPDATE modules SET title = $2, description = $3, sequential_unlock = $4, scorm_package_id = $5,
        updated_at = now() WHERE id = $1`,
     [row.id, nextTitle, nextDescription, nextSequential, nextScorm],
   );
   if (input.scormPackageId !== undefined && input.scormPackageId !== null) {
-    await db.exec('UPDATE scorm_packages SET module_id = $2 WHERE id = $1', [input.scormPackageId, row.id]);
+    await db.execute('UPDATE scorm_packages SET module_id = $2 WHERE id = $1', [input.scormPackageId, row.id]);
   }
   if (input.scormPackageId === null && row.scorm_package_id) {
-    await db.exec('UPDATE scorm_packages SET module_id = NULL WHERE id = $1', [row.scorm_package_id]);
+    await db.execute('UPDATE scorm_packages SET module_id = NULL WHERE id = $1', [row.scorm_package_id]);
   }
   const lessonsOfModule = (await lessons.listLessons(db, row.program_id)).filter(
     (lesson) => lesson.module_id === row.id,
@@ -197,8 +197,10 @@ export async function deleteModule(db: Db, actor: TeachingActor, moduleId: numbe
   if ((count?.count ?? 0) > 0) {
     throw conflict('Ce module contient des leçons : videz-le avant de le supprimer.');
   }
-  await db.exec('UPDATE modules SET scorm_package_id = NULL WHERE id = $1 AND scorm_package_id IS NOT NULL', [row.id]);
-  await db.exec('DELETE FROM modules WHERE id = $1', [row.id]);
+  await db.execute('UPDATE modules SET scorm_package_id = NULL WHERE id = $1 AND scorm_package_id IS NOT NULL', [
+    row.id,
+  ]);
+  await db.execute('DELETE FROM modules WHERE id = $1', [row.id]);
 }
 
 export interface LessonInput {
@@ -285,7 +287,7 @@ export async function updateLesson(
   if (input.externalUrl !== undefined && input.externalUrl !== '' && !/^https:\/\//i.test(input.externalUrl)) {
     throw badRequest('Un lien externe ne s’ouvre qu’en HTTPS.');
   }
-  await db.exec(
+  await db.execute(
     `UPDATE lessons SET title = $2, order_index = $3, audit_accessible = $4, status = $5, duration_minutes = $6,
        content_body = $7, document_title = $8, external_url = $9, webinar_date = $10, quiz_json = $11::jsonb,
        updated_at = now() WHERE id = $1`,
@@ -310,10 +312,10 @@ export async function deleteLesson(db: Db, actor: TeachingActor, lessonId: numbe
   const row = await lessonById(db, lessonId);
   await assertCanTeach(db, actor, row.program_id);
   await db.tx(async (tx) => {
-    await tx.exec('DELETE FROM lesson_completions WHERE lesson_id = $1', [row.id]);
-    await tx.exec('DELETE FROM quiz_attempts WHERE lesson_id = $1', [row.id]);
-    await tx.exec('DELETE FROM attendance_sessions WHERE lesson_id = $1', [row.id]);
-    await tx.exec('DELETE FROM lessons WHERE id = $1', [row.id]);
+    await tx.execute('DELETE FROM lesson_completions WHERE lesson_id = $1', [row.id]);
+    await tx.execute('DELETE FROM quiz_attempts WHERE lesson_id = $1', [row.id]);
+    await tx.execute('DELETE FROM attendance_sessions WHERE lesson_id = $1', [row.id]);
+    await tx.execute('DELETE FROM lessons WHERE id = $1', [row.id]);
     await logAudit(tx, {
       actorId: actor.id,
       action: 'lesson_deleted',
@@ -410,7 +412,7 @@ export async function attachLessonMedia(
     buffer: file.buffer,
     metadata: { document: which === 'video' ? 'lesson_video' : 'lesson_document', lessonId: row.id },
   });
-  await db.exec(
+  await db.execute(
     which === 'video'
       ? 'UPDATE lessons SET video_media_id = $2, updated_at = now() WHERE id = $1'
       : 'UPDATE lessons SET document_media_id = $2, document_title = $3, updated_at = now() WHERE id = $1',

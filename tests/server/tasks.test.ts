@@ -36,7 +36,7 @@ const addInstallment = async (
   label: string,
   index = 1,
 ): Promise<void> => {
-  await db.exec(
+  await db.execute(
     `INSERT INTO installments (enrollment_id, user_id, program_id, installment_index, label, amount_gnf, due_at)
      VALUES ($1, $2, $3, $6, $4, 250000, $5)`,
     [enrollmentId, userId, programId, label, dueAt, index],
@@ -77,7 +77,7 @@ describe('relances planifiées', () => {
       sent: 0,
     });
     // Payée, une échéance ne se rappelle plus du tout.
-    await db.exec("UPDATE installments SET status = 'paid', paid_at = now()");
+    await db.execute("UPDATE installments SET status = 'paid', paid_at = now()");
     expect((await runDueTasks(db, day(0.2, now))).find((run) => run.kind === 'installment-reminders')?.result).toEqual({
       sent: 0,
     });
@@ -88,7 +88,7 @@ describe('relances planifiées', () => {
     const program = await createProgram(db);
     const auditor = await createUser(db, { role: 'auditor', firstName: 'Ibrahima', lastName: 'Sow' });
     const enrollmentId = await enrollUser(db, auditor.id, program.id, { track: 'audit' });
-    await db.exec('UPDATE enrollments SET audit_expires_at = $2 WHERE id = $1', [enrollmentId, day(2, now)]);
+    await db.execute('UPDATE enrollments SET audit_expires_at = $2 WHERE id = $1', [enrollmentId, day(2, now)]);
 
     expect(await runKinds(now)).toContain('audit-reminders');
     const conversions = (await mailsOf(db)).filter((mail) => mail.template_key === 'audit_conversion');
@@ -102,7 +102,7 @@ describe('relances planifiées', () => {
     expect((await mailsOf(db)).filter((mail) => mail.template_key === 'audit_conversion')).toHaveLength(2);
 
     // Expirée : plus aucune relance ; la conversion est l'affaire de l'inscription.
-    await db.exec('UPDATE enrollments SET audit_expires_at = $2 WHERE id = $1', [enrollmentId, day(-1, later)]);
+    await db.execute('UPDATE enrollments SET audit_expires_at = $2 WHERE id = $1', [enrollmentId, day(-1, later)]);
     await runDueTasks(db, day(1.4, later));
     expect((await mailsOf(db)).filter((mail) => mail.template_key === 'audit_conversion')).toHaveLength(2);
   });
@@ -114,12 +114,12 @@ describe('relances planifiées', () => {
     const auditor = await createUser(db, { role: 'auditor' });
     await enrollUser(db, student.id, program.id);
     await enrollUser(db, auditor.id, program.id, { track: 'audit' });
-    await db.exec(
+    await db.execute(
       `INSERT INTO webinars (program_id, title, starts_at, duration_minutes, join_url)
        VALUES ($1, 'Classe d’ouverture', $2, 60, 'https://classe.exemple.gn/valmont')`,
       [program.id, day(0.4, now)],
     );
-    await db.exec(
+    await db.execute(
       `INSERT INTO webinars (program_id, title, starts_at, duration_minutes)
        VALUES ($1, 'Classe lointaine', $2, 60)`,
       [program.id, day(2, now)],
@@ -150,12 +150,12 @@ describe('entretien automatique', () => {
     const manual = await createUser(db, { firstName: 'Ibrahima', lastName: 'Sow' });
     const lateEnrollment = await enrollUser(db, late.id, program.id);
     const manualEnrollment = await enrollUser(db, manual.id, program.id);
-    await db.exec("UPDATE enrollments SET payment_plan = 'installments' WHERE id IN ($1, $2)", [
+    await db.execute("UPDATE enrollments SET payment_plan = 'installments' WHERE id IN ($1, $2)", [
       lateEnrollment,
       manualEnrollment,
     ]);
     await addInstallment(lateEnrollment, late.id, program.id, day(-9, now), 'Échéance dépassée');
-    await db.exec(`UPDATE enrollments SET status = 'blocked_payment', blocked_reason = 'manual' WHERE id = $1`, [
+    await db.execute(`UPDATE enrollments SET status = 'blocked_payment', blocked_reason = 'manual' WHERE id = $1`, [
       manualEnrollment,
     ]);
 
@@ -194,7 +194,7 @@ describe('entretien automatique', () => {
       { lessons: [{ orderIndex: 1, title: 'Intro', durationMinutes: 10 }] },
     ]);
     const lessonId = modules[0]!.lessons[0]!.id;
-    await db.exec(
+    await db.execute(
       `INSERT INTO attendance_sessions (user_id, program_id, lesson_id, status, started_at, last_heartbeat_at)
        VALUES ($1, $2, $3, 'in_progress', now() - interval '3 hours', now() - interval '2 hours')`,
       [student.id, program.id, lessonId],
@@ -206,16 +206,16 @@ describe('entretien automatique', () => {
       mime: 'image/jpeg',
       buffer: await sampleJpeg(4, 4),
     });
-    await db.exec("UPDATE media_assets SET created_at = now() - interval '100 days' WHERE id = $1", [capture.id]);
-    await db.exec(
+    await db.execute("UPDATE media_assets SET created_at = now() - interval '100 days' WHERE id = $1", [capture.id]);
+    await db.execute(
       `INSERT INTO security_logs (user_id, event_type, details, created_at)
        VALUES ($1, 'login_failed', 'Ancien', now() - interval '13 months')`,
       [student.id],
     );
-    await db.exec(`INSERT INTO security_logs (user_id, event_type, details) VALUES ($1, 'login_failed', 'Récent')`, [
+    await db.execute(`INSERT INTO security_logs (user_id, event_type, details) VALUES ($1, 'login_failed', 'Récent')`, [
       student.id,
     ]);
-    await db.exec(
+    await db.execute(
       `INSERT INTO otp_codes (user_id, purpose, code_hash, attempts, expires_at)
        VALUES ($1, 'password_reset', 'empreinte', 0, now() - interval '3 days')`,
       [student.id],

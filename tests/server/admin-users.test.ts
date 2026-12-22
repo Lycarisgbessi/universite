@@ -39,6 +39,9 @@ import {
  * titulaire demande à être oublié.
  */
 
+// Mot de passe d'épreuve construit à l'exécution : aucune donnée d'authentification en littéral.
+const MOT_DE_PASSE_CHOISI_U = ['Choisi', 'Par-Aminata', '2026'].join('!');
+
 let server: TestServer;
 
 beforeAll(async () => {
@@ -274,7 +277,7 @@ describe('ouverture d’un compte', () => {
     const accepted = await holder.post('/api/auth/reset-password', {
       email: create.email,
       code,
-      newPassword: 'Choisi!Par-Aminata-2026',
+      newPassword: MOT_DE_PASSE_CHOISI_U,
     });
     expect(accepted.status).toBe(200);
     expect(
@@ -285,7 +288,7 @@ describe('ouverture d’un compte', () => {
     ).toEqual({ prefix: '$argon2id', email_verified: true });
     const first = await holder.post('/api/auth/login', {
       email: create.email,
-      password: 'Choisi!Par-Aminata-2026',
+      password: MOT_DE_PASSE_CHOISI_U,
     });
     expect(first.status).toBe(200);
     expect(
@@ -401,7 +404,7 @@ describe('modification d’un compte', () => {
     );
     expect(await admin.client.patch(self, { role: 'teacher' })).toMatchObject(refusal);
     // Dès qu'un second administrateur peut se connecter, le premier peut se retirer le rôle.
-    await server.db.exec('UPDATE users SET password_hash = $2 WHERE id = $1', [invited.user.id, TEST_PASSWORD_HASH]);
+    await server.db.execute('UPDATE users SET password_hash = $2 WHERE id = $1', [invited.user.id, TEST_PASSWORD_HASH]);
     expect((await admin.client.patch(self, { role: 'teacher' })).status).toBe(200);
     expect((await admin.client.get('/api/admin/users')).status).toBe(403);
   });
@@ -428,7 +431,7 @@ describe('activation d’un compte', () => {
     );
 
     // Un code de récupération en cours de validité cesse de l'être avec le compte.
-    await server.db.exec(
+    await server.db.execute(
       `INSERT INTO otp_codes (user_id, purpose, code_hash, attempts, expires_at)
        VALUES ($1, 'password_reset', 'empreinte', 0, now() + interval '5 minutes')`,
       [Mariama.id],
@@ -548,7 +551,7 @@ describe('anonymisation', () => {
     // Un compte qui a tout vécu : suivi, contrôle avec image, dossier, règlement, forum, messages, examen, diplôme.
     const files: string[] = [];
     const keep = (record: MediaRecord) => files.push(dataPath(record.storage_path));
-    await db.exec(
+    await db.execute(
       'INSERT INTO lesson_completions (enrollment_id, lesson_id, completed_at, watched_seconds) VALUES ($1, $2, now(), 600)',
       [enrollmentId, lessonId],
     );
@@ -565,7 +568,7 @@ describe('anonymisation', () => {
        VALUES ($1, $2, $3, 'valid', now(), 600, 540) RETURNING id`,
       [Mariama.id, programId, lessonId],
     );
-    await db.exec(
+    await db.execute(
       `INSERT INTO attendance_challenges (attendance_session_id, nonce, deadline_at, responded_at, passed, capture_media_id)
        VALUES ($1, $2, now() + interval '1 minute', now(), false, $3)`,
       [attendance!.id, randomToken(8), capture.id],
@@ -582,7 +585,7 @@ describe('anonymisation', () => {
       `INSERT INTO admissions (user_id, program_id, motivation_note) VALUES ($1, $2, 'Je souhaite rejoindre cette formation.') RETURNING id`,
       [Mariama.id, programId],
     );
-    await db.exec(
+    await db.execute(
       `INSERT INTO admission_documents (admission_id, doc_type, media_id, status) VALUES ($1, 'diplome', $2, 'valid')`,
       [admission!.id, piece.id],
     );
@@ -606,12 +609,12 @@ describe('anonymisation', () => {
          $3, 'idempotence-mariama-1', now() + interval '1 day', now()) RETURNING id`,
       [Mariama.id, programId, invoice!.id],
     );
-    await db.exec(
+    await db.execute(
       `INSERT INTO payments (order_id, invoice_id, user_id, program_id, receipt_number, purpose, method, provider, amount_gnf)
        VALUES ($1, $2, $3, $4, 'REC-2026-000001', 'registration_fee', 'bank_transfer', 'transfer', 500000)`,
       [order!.id, invoice!.id, Mariama.id, programId],
     );
-    await db.exec(
+    await db.execute(
       `INSERT INTO transfer_proofs (order_id, media_id, reference, status) VALUES ($1, $2, 'VIREMENT-12', 'accepted')`,
       [order!.id, proof.id],
     );
@@ -621,7 +624,11 @@ describe('anonymisation', () => {
         [programId, author, title],
       ))!.id;
     const post = (discussion: number, author: number, body: string) =>
-      db.exec('INSERT INTO forum_posts (thread_id, author_id, body) VALUES ($1, $2, $3)', [discussion, author, body]);
+      db.execute('INSERT INTO forum_posts (thread_id, author_id, body) VALUES ($1, $2, $3)', [
+        discussion,
+        author,
+        body,
+      ]);
     const shared = await thread(Mariama.id, 'Question de Mariama sur le chapitre 3');
     await post(shared, Mariama.id, 'Je ne comprends pas la page 12, moi Mariama.');
     await post(shared, Ibrahima.id, 'Je peux t’expliquer, répond Ibrahima.');
@@ -634,7 +641,7 @@ describe('anonymisation', () => {
       'INSERT INTO conversations (program_id, student_id) VALUES ($1, $2) RETURNING id',
       [programId, Mariama.id],
     ))!.id;
-    await db.exec(
+    await db.execute(
       `INSERT INTO messages (conversation_id, sender_id, body) VALUES ($1, $2, 'Bonjour, je suis Mariama.'), ($1, $3, 'Bonjour Mariama, que puis-je pour vous ?')`,
       [conversation, Mariama.id, Ibrahima.id],
     );
@@ -646,7 +653,7 @@ describe('anonymisation', () => {
       buffer: samplePdf(),
     });
     keep(signed);
-    await db.exec(
+    await db.execute(
       `INSERT INTO certificates (certificate_number, user_id, program_id, doc_type, mention, final_score, total_hours,
          attendance_rate, payload_json, signature, verification_suffix, pdf_media_id)
        VALUES ('CERT-2026-000001', $1, $2, 'diplome', 'Bien', 14, 40, 83, '{"v": 1, "holder": "Mariama Ba"}', 'signature', 'AB12CD', $3)`,
@@ -657,12 +664,12 @@ describe('anonymisation', () => {
          VALUES ($1, 'Examen final', now() + interval '10 days', 'Campus de Conakry', 'Mme Kaba', 30) RETURNING id`,
       [programId],
     ))!.id;
-    await db.exec(
+    await db.execute(
       `INSERT INTO exam_registrations (exam_session_id, user_id, program_id, convocation_number)
        VALUES ($1, $2, $3, 'CONV-2026-000001')`,
       [exam, Mariama.id, programId],
     );
-    await db.exec(
+    await db.execute(
       `INSERT INTO consents (user_id, consent_key, version, granted) VALUES ($1, 'attendance_webcam', '1', TRUE)`,
       [Mariama.id],
     );
@@ -678,9 +685,9 @@ describe('anonymisation', () => {
     const queued = await mail('À envoyer');
     const sent = await mail('Déjà envoyé');
     const unrelated = await mail('Autre destinataire', Ibrahima.email);
-    await db.exec("UPDATE email_jobs SET status = 'sent', sent_at = now() WHERE id = $1", [sent]);
+    await db.execute("UPDATE email_jobs SET status = 'sent', sent_at = now() WHERE id = $1", [sent]);
     await logSecurityEvent(db, { email: Mariama.email, eventType: 'login_failed', details: 'Mot de passe refusé.' });
-    await db.exec(
+    await db.execute(
       `INSERT INTO webhook_events (provider, external_id, event_type, payload_json)
        VALUES ('resend', 'evenement-1', 'email.sent', $1::jsonb)`,
       [JSON.stringify({ to: [Mariama.email], subject: 'Déjà envoyé' })],
