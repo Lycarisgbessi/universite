@@ -12,3 +12,9 @@ test-results/
 
 # Données locales du contrôle sécurité Mimosa
 .mimosa/
+
+.vercel
+.env*
+
+# Fonctions serverless assemblées
+/dist-server/
