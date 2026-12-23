@@ -5,8 +5,20 @@ import { fileURLToPath } from 'node:url';
 import { logger } from '../logger.ts';
 import type { Db } from './client.ts';
 
-const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 const MIGRATION_LOCK_ID = 7_412_026_001;
+
+/**
+ * Dossier des migrations, selon le contexte : à côté du source (server/db/migrations)
+ * ou à côté du bundle assemblé pour les fonctions serverless (api/../server/db/migrations).
+ */
+function migrationsDir(): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.join(here, 'migrations'),
+    path.resolve(here, '..', 'server', 'db', 'migrations'),
+  ];
+  return candidates.find((dir) => fs.existsSync(dir)) ?? candidates[0]!;
+}
 
 export interface Migration {
   version: number;
@@ -17,12 +29,13 @@ export interface Migration {
 }
 
 export function listMigrations(): Migration[] {
+  const dir = migrationsDir();
   const files = fs
-    .readdirSync(MIGRATIONS_DIR)
+    .readdirSync(dir)
     .filter((file) => /^\d{4}_[a-z0-9_]+\.sql$/.test(file))
     .sort();
   return files.map((file) => {
-    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
+    const sql = fs.readFileSync(path.join(dir, file), 'utf8');
     return {
       version: Number(file.slice(0, 4)),
       name: file.slice(5, -4),

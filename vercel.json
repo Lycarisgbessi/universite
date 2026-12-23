@@ -4,8 +4,8 @@
   "outputDirectory": "dist",
   "rewrites": [{ "source": "/(.*)", "destination": "/api/app" }],
   "functions": {
-    "api/app.js": { "maxDuration": 60 },
-    "api/cron/tasks.js": { "maxDuration": 60 }
+    "api/app.js": { "maxDuration": 60, "includeFiles": "server/db/migrations/**" },
+    "api/cron/tasks.js": { "maxDuration": 60, "includeFiles": "server/db/migrations/**" }
   },
   "crons": [{ "path": "/api/cron/tasks", "schedule": "0 3 * * *" }]
 }

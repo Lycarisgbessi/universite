@@ -2134,12 +2134,20 @@ import crypto4 from "node:crypto";
 import fs6 from "node:fs";
 import path6 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-var MIGRATIONS_DIR = path6.join(path6.dirname(fileURLToPath2(import.meta.url)), "migrations");
 var MIGRATION_LOCK_ID = 7412026001;
+function migrationsDir() {
+  const here = path6.dirname(fileURLToPath2(import.meta.url));
+  const candidates = [
+    path6.join(here, "migrations"),
+    path6.resolve(here, "..", "server", "db", "migrations")
+  ];
+  return candidates.find((dir) => fs6.existsSync(dir)) ?? candidates[0];
+}
 function listMigrations() {
-  const files = fs6.readdirSync(MIGRATIONS_DIR).filter((file) => /^\d{4}_[a-z0-9_]+\.sql$/.test(file)).sort();
+  const dir = migrationsDir();
+  const files = fs6.readdirSync(dir).filter((file) => /^\d{4}_[a-z0-9_]+\.sql$/.test(file)).sort();
   return files.map((file) => {
-    const sql = fs6.readFileSync(path6.join(MIGRATIONS_DIR, file), "utf8");
+    const sql = fs6.readFileSync(path6.join(dir, file), "utf8");
     return {
       version: Number(file.slice(0, 4)),
       name: file.slice(5, -4),

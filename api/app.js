@@ -17099,12 +17099,20 @@ import crypto15 from "node:crypto";
 import fs7 from "node:fs";
 import path8 from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-var MIGRATIONS_DIR = path8.join(path8.dirname(fileURLToPath3(import.meta.url)), "migrations");
 var MIGRATION_LOCK_ID = 7412026001;
+function migrationsDir() {
+  const here = path8.dirname(fileURLToPath3(import.meta.url));
+  const candidates2 = [
+    path8.join(here, "migrations"),
+    path8.resolve(here, "..", "server", "db", "migrations")
+  ];
+  return candidates2.find((dir) => fs7.existsSync(dir)) ?? candidates2[0];
+}
 function listMigrations() {
-  const files = fs7.readdirSync(MIGRATIONS_DIR).filter((file) => /^\d{4}_[a-z0-9_]+\.sql$/.test(file)).sort();
+  const dir = migrationsDir();
+  const files = fs7.readdirSync(dir).filter((file) => /^\d{4}_[a-z0-9_]+\.sql$/.test(file)).sort();
   return files.map((file) => {
-    const sql = fs7.readFileSync(path8.join(MIGRATIONS_DIR, file), "utf8");
+    const sql = fs7.readFileSync(path8.join(dir, file), "utf8");
     return {
       version: Number(file.slice(0, 4)),
       name: file.slice(5, -4),
