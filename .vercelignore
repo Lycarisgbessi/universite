@@ -5,6 +5,8 @@
 
 # Construit sur la plateforme (buildCommand), inutile en amont.
 dist/
+api/app.js
+api/cron/tasks.js
 
 # Développement, tests et documentation du dépôt.
 .git/
