@@ -9,7 +9,7 @@ import { build } from 'esbuild';
  * dossier de construction : seul le bundle est déployé (elles restent dans le dépôt).
  */
 await build({
-  entryPoints: ['api/app.ts', 'api/cron/tasks.ts'],
+  entryPoints: ['./api/app.ts', './api/cron/tasks.ts'],
   outdir: 'api',
   bundle: true,
   platform: 'node',
