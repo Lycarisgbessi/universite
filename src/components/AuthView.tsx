@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyRound, MailCheck, ShieldAlert } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useSession } from '../lib/session';
@@ -14,6 +14,16 @@ export function AuthView({ onSuccess }: AuthViewProps) {
   const { refresh } = useSession();
   const [tab, setTab] = useState<AuthTab>('login');
   const [step, setStep] = useState<'credentials' | 'otp' | 'reset_confirm'>('credentials');
+  // Les comptes de démonstration ne sont montrés qu'en mode démonstration : en production,
+  // la page de connexion ne divulgue aucune adresse existante.
+  const [modeDemo, setModeDemo] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/health/live')
+      .then((r) => (r.ok ? r.json() : { mode: 'production' }))
+      .then((infos: { mode?: string }) => setModeDemo(infos.mode === 'demo'))
+      .catch(() => setModeDemo(false));
+  }, []);
 
   // Login fields
   const [email, setEmail] = useState('');
@@ -231,6 +241,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
         </div>
 
         {/* Demo Quick-Fill for Evaluation (still enforces full 2FA flow!) */}
+        {modeDemo && (
         <div className="bg-slate-50 border border-slate-200 rounded-lg p-5 space-y-3">
           <p className="text-xs font-semibold text-slate-900">Comptes de démonstration (2FA requis à l’étape suivante)</p>
           <div className="grid grid-cols-2 gap-2">
@@ -268,6 +279,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {/* Right Interactive Auth Card */}

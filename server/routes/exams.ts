@@ -305,6 +305,15 @@ const verify: Handler = async (req, res) => {
   );
 };
 
+/** Dernière référence du registre : alimente l'exemple réellement vérifiable de la page publique. */
+const exemple: Handler = async (req, res) => {
+  const ctx = publicContext(req, res);
+  const row = await ctx.db.one<{ certificate_number: string }>(
+    'SELECT certificate_number FROM certificates ORDER BY issued_at DESC, id DESC LIMIT 1',
+  );
+  res.json({ reference: row?.certificate_number ?? null });
+};
+
 const TAG_EXAMS = ['Examens'];
 const TAG_CERTIFICATES = ['Certificats'];
 
@@ -574,6 +583,14 @@ export function examRouteSpecs(): RouteSpec[] {
       tags: ['Vérification'],
       auth: 'public',
       handler: key,
+    },
+    {
+      method: 'get',
+      path: '/api/verify/exemple',
+      summary: 'Dernière référence du registre public, pour l’exemple de la page de vérification',
+      tags: ['Vérification'],
+      auth: 'public',
+      handler: exemple,
     },
     {
       method: 'get',

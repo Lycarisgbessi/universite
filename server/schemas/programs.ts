@@ -101,6 +101,7 @@ export const CatalogQuerySchema = z.object({
   q: optional(100).optional(),
   sort: z.enum(['relevance', 'price_asc', 'price_desc', 'title']).default('relevance'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  // 200 : l'espace personnel charge le catalogue entier pour afficher les tarifs localement.
+  limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export type CatalogQuery = z.infer<typeof CatalogQuerySchema>;

@@ -13,6 +13,14 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<CertificateVerificationDto | { error: string } | null>(null);
   const [qrSvgUrl, setQrSvgUrl] = useState<string>('');
+  // L'exemple proposé au visiteur sort du registre réel : plus jamais une référence muette.
+  const [exemple, setExemple] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiRequest<{ reference: string | null }>('/api/verify/exemple')
+      .then((res) => setExemple(res.reference))
+      .catch(() => setExemple(null));
+  }, []);
 
   const runVerification = async (targetCode: string) => {
     const clean = targetCode.trim().toUpperCase();
@@ -98,19 +106,21 @@ export function VerifyCertificateView({ initialCode = '' }: VerifyCertificateVie
             {loading ? 'Vérification…' : 'Vérifier l’authenticité'}
           </button>
         </div>
-        <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-          <span>Exemple vérifiable :</span>
-          <button
-            type="button"
-            onClick={() => {
-              setCodeInput('VAL-2026-FIN-00418');
-              void runVerification('VAL-2026-FIN-00418');
-            }}
-            className="font-mono-tabular font-semibold text-[#114B36] underline cursor-pointer"
-          >
-            VAL-2026-FIN-00418
-          </button>
-        </div>
+        {exemple && (
+          <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+            <span>Exemple vérifiable :</span>
+            <button
+              type="button"
+              onClick={() => {
+                setCodeInput(exemple);
+                void runVerification(exemple);
+              }}
+              className="font-mono-tabular font-semibold text-[#114B36] underline cursor-pointer"
+            >
+              {exemple}
+            </button>
+          </div>
+        )}
       </form>
 
       {result && 'error' in result && (

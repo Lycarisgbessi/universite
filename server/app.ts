@@ -55,7 +55,8 @@ export function createApp(options: CreateAppOptions): Express {
   app.use(sameOriginJsonOnly);
 
   app.get('/api/health/live', (_req, res) => {
-    res.json({ ok: true, status: 'live', timestamp: new Date().toISOString() });
+    // Le mode est public : l'interface y adapte les aides propres à la démonstration.
+    res.json({ ok: true, status: 'live', mode: config.APP_MODE, timestamp: new Date().toISOString() });
   });
   app.get('/api/health/ready', async (_req, res) => {
     try {

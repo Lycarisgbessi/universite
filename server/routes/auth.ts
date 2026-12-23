@@ -77,7 +77,24 @@ const GENERIC_OTP_SENT = 'Si un code peut être envoyé à cette adresse, il vie
 const GENERIC_REGISTERED = 'Si cette adresse peut être utilisée, un code d’activation vient de lui être envoyé.';
 const GENERIC_RESET = 'Si ce compte existe et si le code est valide, le mot de passe a été modifié.';
 
+/**
+ * Sans fournisseur d'e-mails configuré (hors démonstration), aucun code ne peut partir :
+ * on le dit franchement plutôt que de faire attendre un message qui n'arrivera jamais.
+ */
+function refuserSansEmail(res: Response): boolean {
+  if (isDemo || emailDeliveryMode() !== 'unavailable') return false;
+  res.status(503).json({
+    error: {
+      message:
+        'L’envoi des e-mails n’est pas encore configuré sur cette installation : le code de double facteur ne peut pas partir. Contactez la scolarité.',
+      code: 'EMAIL_UNAVAILABLE',
+    },
+  });
+  return true;
+}
+
 const register: Handler = async (req, res) => {
+  if (refuserSansEmail(res)) return;
   const db = getDb(req);
   const input = validated<RegisterInput>(req, 'body');
   const ctx = requestContext(req, res);
@@ -252,6 +269,8 @@ const login: Handler = async (req, res) => {
   }
   await clearFailures(db, account.id);
 
+  if (refuserSansEmail(res)) return;
+
   const purpose: OtpPurpose = account.email_verified ? 'login_2fa' : 'register';
   const otp = await issueOtp(db, toOtpUser(account), purpose, { isDemo, appUrl: config.APP_URL });
   if (!otp.ok) {
@@ -365,6 +384,7 @@ const verifyCode: Handler = async (req, res) => {
 };
 
 const resendOtp: Handler = async (req, res) => {
+  if (refuserSansEmail(res)) return;
   const db = getDb(req);
   const input = validated<z.infer<typeof ResendOtpSchema>>(req, 'body');
   const ctx = requestContext(req, res);
@@ -399,6 +419,7 @@ const resendOtp: Handler = async (req, res) => {
 };
 
 const forgotPassword: Handler = async (req, res) => {
+  if (refuserSansEmail(res)) return;
   const db = getDb(req);
   const input = validated<z.infer<typeof ForgotPasswordSchema>>(req, 'body');
   const ctx = requestContext(req, res);

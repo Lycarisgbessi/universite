@@ -2137,10 +2137,7 @@ import { fileURLToPath as fileURLToPath2 } from "node:url";
 var MIGRATION_LOCK_ID = 7412026001;
 function migrationsDir() {
   const here = path6.dirname(fileURLToPath2(import.meta.url));
-  const candidates = [
-    path6.join(here, "migrations"),
-    path6.resolve(here, "..", "server", "db", "migrations")
-  ];
+  const candidates = [path6.join(here, "migrations"), path6.resolve(here, "..", "server", "db", "migrations")];
   return candidates.find((dir) => fs6.existsSync(dir)) ?? candidates[0];
 }
 function listMigrations() {

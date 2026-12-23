@@ -9711,7 +9711,18 @@ function requestContext2(req, res) {
 var GENERIC_OTP_SENT = "Si un code peut \xEAtre envoy\xE9 \xE0 cette adresse, il vient de l\u2019\xEAtre.";
 var GENERIC_REGISTERED = "Si cette adresse peut \xEAtre utilis\xE9e, un code d\u2019activation vient de lui \xEAtre envoy\xE9.";
 var GENERIC_RESET = "Si ce compte existe et si le code est valide, le mot de passe a \xE9t\xE9 modifi\xE9.";
+function refuserSansEmail(res) {
+  if (isDemo || emailDeliveryMode() !== "unavailable") return false;
+  res.status(503).json({
+    error: {
+      message: "L\u2019envoi des e-mails n\u2019est pas encore configur\xE9 sur cette installation : le code de double facteur ne peut pas partir. Contactez la scolarit\xE9.",
+      code: "EMAIL_UNAVAILABLE"
+    }
+  });
+  return true;
+}
 var register = async (req, res) => {
+  if (refuserSansEmail(res)) return;
   const db = getDb(req);
   const input = validated(req, "body");
   const ctx = requestContext2(req, res);
@@ -9869,6 +9880,7 @@ var login = async (req, res) => {
     ]);
   }
   await clearFailures(db, account.id);
+  if (refuserSansEmail(res)) return;
   const purpose = account.email_verified ? "login_2fa" : "register";
   const otp = await issueOtp(db, toOtpUser(account), purpose, { isDemo, appUrl: config.APP_URL });
   if (!otp.ok) {
@@ -9973,6 +9985,7 @@ var verifyCode = async (req, res) => {
   });
 };
 var resendOtp = async (req, res) => {
+  if (refuserSansEmail(res)) return;
   const db = getDb(req);
   const input = validated(req, "body");
   const ctx = requestContext2(req, res);
@@ -10003,6 +10016,7 @@ var resendOtp = async (req, res) => {
   res.json({ ...generic, ...otp.demoCode ? { demoOtpCode: otp.demoCode } : {} });
 };
 var forgotPassword = async (req, res) => {
+  if (refuserSansEmail(res)) return;
   const db = getDb(req);
   const input = validated(req, "body");
   const ctx = requestContext2(req, res);
@@ -11540,6 +11554,13 @@ var verify2 = async (req, res) => {
     await verifyCertificate(ctx.db, code, { ip: ctx.ip, userAgent: typeof userAgent === "string" ? userAgent : "" })
   );
 };
+var exemple = async (req, res) => {
+  const ctx = publicContext(req, res);
+  const row = await ctx.db.one(
+    "SELECT certificate_number FROM certificates ORDER BY issued_at DESC, id DESC LIMIT 1"
+  );
+  res.json({ reference: row?.certificate_number ?? null });
+};
 var TAG_EXAMS = ["Examens"];
 var TAG_CERTIFICATES = ["Certificats"];
 function examRouteSpecs() {
@@ -11805,6 +11826,14 @@ function examRouteSpecs() {
       tags: ["V\xE9rification"],
       auth: "public",
       handler: key
+    },
+    {
+      method: "get",
+      path: "/api/verify/exemple",
+      summary: "Derni\xE8re r\xE9f\xE9rence du registre public, pour l\u2019exemple de la page de v\xE9rification",
+      tags: ["V\xE9rification"],
+      auth: "public",
+      handler: exemple
     },
     {
       method: "get",
@@ -15358,7 +15387,8 @@ var CatalogQuerySchema = z19.object({
   q: optional(100).optional(),
   sort: z19.enum(["relevance", "price_asc", "price_desc", "title"]).default("relevance"),
   page: z19.coerce.number().int().min(1).max(1e4).default(1),
-  limit: z19.coerce.number().int().min(1).max(100).default(50)
+  // 200 : l'espace personnel charge le catalogue entier pour afficher les tarifs localement.
+  limit: z19.coerce.number().int().min(1).max(200).default(50)
 });
 
 // server/services/catalog.ts
@@ -16573,7 +16603,7 @@ function createApp(options) {
   });
   app.use(sameOriginJsonOnly);
   app.get("/api/health/live", (_req, res) => {
-    res.json({ ok: true, status: "live", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
+    res.json({ ok: true, status: "live", mode: config.APP_MODE, timestamp: (/* @__PURE__ */ new Date()).toISOString() });
   });
   app.get("/api/health/ready", async (_req, res) => {
     try {
@@ -17102,10 +17132,7 @@ import { fileURLToPath as fileURLToPath3 } from "node:url";
 var MIGRATION_LOCK_ID = 7412026001;
 function migrationsDir() {
   const here = path8.dirname(fileURLToPath3(import.meta.url));
-  const candidates2 = [
-    path8.join(here, "migrations"),
-    path8.resolve(here, "..", "server", "db", "migrations")
-  ];
+  const candidates2 = [path8.join(here, "migrations"), path8.resolve(here, "..", "server", "db", "migrations")];
   return candidates2.find((dir) => fs7.existsSync(dir)) ?? candidates2[0];
 }
 function listMigrations() {

@@ -13,6 +13,9 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       'public/assets/**',
+      // Bundles des fonctions serverless : générés par scripts/build-functions.mjs.
+      'api/app.js',
+      'api/cron/tasks.js',
     ],
   },
   js.configs.recommended,
@@ -45,6 +48,12 @@ export default tseslint.config(
   {
     // Les scripts en ligne de commande s'adressent directement à l'utilisateur.
     files: ['scripts/**/*.ts'],
+    rules: { 'no-console': 'off' },
+  },
+  {
+    // Scripts d'outillage ESM (assemblage des fonctions serverless).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
     rules: { 'no-console': 'off' },
   },
   {

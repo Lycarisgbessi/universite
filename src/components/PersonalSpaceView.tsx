@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Calendar, CheckCircle2, CreditCard, FileText, Laptop, Lock, Play, Shield } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { apiRequest, apiUpload } from '../lib/api';
 import { useSession } from '../lib/session';
 import { formatCurrencyGnf, formatPaymentMethodLabel } from '../../shared/academicRules.ts';
@@ -287,6 +287,29 @@ export function PersonalSpaceView() {
     };
     return map[s] || s;
   };
+
+  // La session est résolue avant tout rendu : sinon un instant d'anonymat vide prenait
+  // la place de l'espace, surtout juste après l'ouverture de session par double facteur.
+  if (session.loading) {
+    return (
+      <div className="min-h-[50vh] flex items-center justify-center text-slate-500 text-sm">
+        Chargement de votre espace…
+      </div>
+    );
+  }
+  if (!session.user) {
+    return (
+      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 text-slate-600 text-sm">
+        <p>Votre session n’est pas ouverte.</p>
+        <Link
+          to="/connexion"
+          className="px-5 py-2.5 bg-[#114B36] hover:bg-[#0B3526] text-white text-sm font-semibold rounded-md"
+        >
+          Se connecter
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-[1280px] mx-auto px-6 py-10 space-y-8">

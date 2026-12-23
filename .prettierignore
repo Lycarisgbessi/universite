@@ -13,3 +13,6 @@ docs/cahier-des-charges.pdf
 .env.*
 .aistudio
 .mimosa/
+api/app.js
+api/cron/tasks.js
+.audit/

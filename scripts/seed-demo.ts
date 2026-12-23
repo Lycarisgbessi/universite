@@ -1,6 +1,9 @@
 import { hashPassword } from '../server/auth/password.ts';
 import { connectDatabase } from '../server/db/index.ts';
+import { getSettings } from '../server/db/settings.ts';
+import { issueCertificate } from '../server/services/certificates.ts';
 import { searchTextOf } from '../server/db/repositories/programs.ts';
+import type { ProgramRow } from '../server/lib/serializers.ts';
 
 /**
  * Données de démonstration : un établissement vivant, prêt à être parcouru à l'écran.
@@ -498,6 +501,34 @@ await db.execute(
    VALUES ($1, $2, now(), 900)`,
   [mariamaEnrollment!.id!, firstLesson!.id!],
 );
+
+// Une attestation d'assiduité dans le registre public : la page « Vérifier un diplôme »
+// propose ainsi un exemple réellement vérifiable, signé par la clé de l'établissement.
+const dejaDelivres = await db.one<{ n: number }>('SELECT count(*)::int AS n FROM certificates');
+if ((dejaDelivres?.n ?? 0) === 0) {
+  const programmeGc = await db.one<ProgramRow>('SELECT * FROM programs WHERE id = $1', [GC]);
+  const reglages = await getSettings(db);
+  const titulaire = await db.one<{ first_name: string; last_name: string }>(
+    'SELECT first_name, last_name FROM users WHERE id = $1',
+    [Mariama],
+  );
+  await db.tx((tx) =>
+    issueCertificate(tx, {
+      docType: 'attestation_assiduite',
+      userId: Mariama,
+      holder: { first_name: titulaire!.first_name, last_name: titulaire!.last_name },
+      program: programmeGc!,
+      mention: null,
+      finalScore: null,
+      attendanceRate: 86,
+      hoursFollowed: 24,
+      examDate: null,
+      actorId: null,
+      settings: reglages,
+    }),
+  );
+  console.log('Attestation de démonstration délivrée dans le registre public.');
+}
 
 await database.close();
 

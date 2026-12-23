@@ -13,10 +13,7 @@ const MIGRATION_LOCK_ID = 7_412_026_001;
  */
 function migrationsDir(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    path.join(here, 'migrations'),
-    path.resolve(here, '..', 'server', 'db', 'migrations'),
-  ];
+  const candidates = [path.join(here, 'migrations'), path.resolve(here, '..', 'server', 'db', 'migrations')];
   return candidates.find((dir) => fs.existsSync(dir)) ?? candidates[0]!;
 }
 
