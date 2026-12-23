@@ -42,7 +42,7 @@ export interface LessonContextRow extends LessonRow {
 
 const LESSON_COLUMNS = `l.id, l.module_id, l.order_index, l.title, l.kind, l.duration_minutes, l.audit_accessible,
   l.status, l.content_body, l.document_title, l.document_media_id, l.video_media_id, l.external_url,
-  l.webinar_date, l.quiz_json`;
+  l.webinar_date, l.quiz_json, l.created_at, l.updated_at`;
 
 export function listModules(db: Db, programId: number): Promise<ModuleRow[]> {
   return db.many<ModuleRow>('SELECT * FROM modules WHERE program_id = $1 ORDER BY order_index ASC, id ASC', [

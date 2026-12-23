@@ -54,10 +54,16 @@ async function parse<T>(response: Response): Promise<T> {
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
+  const methode = options.method?.toUpperCase() ?? 'GET';
+  // Toute mutation part en JSON, même sans contenu : le serveur refuse les requêtes
+  // de modification sans type de contenu, et un corps vide évite l'ambiguïté.
+  if (MUTATIONS.has(methode) && !(options.body instanceof FormData)) {
+    if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    if (options.body === undefined) options = { ...options, body: '{}' };
+  } else if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
     headers.set('Content-Type', 'application/json');
   }
-  if (csrfToken && MUTATIONS.has(options.method?.toUpperCase() ?? 'GET')) {
+  if (csrfToken && MUTATIONS.has(methode)) {
     headers.set('x-csrf-token', csrfToken);
   }
   // Même origine : le cookie de session part avec la requête, sans configuration.

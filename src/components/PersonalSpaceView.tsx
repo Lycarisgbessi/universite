@@ -51,6 +51,8 @@ interface DisplayOverview {
     amountGnf: number;
     status: string;
     method: string;
+    paymentUrl: string | null;
+    expiresAt: string | null;
     transfer: { reference: string; beneficiary: string; bank: string; account: string } | null;
   }>;
   examRegistrations: Array<{
@@ -169,6 +171,8 @@ export function PersonalSpaceView() {
           amountGnf: order.amountGnf,
           status: order.status,
           method: order.method,
+          paymentUrl: order.paymentUrl,
+          expiresAt: order.expiresAt,
           transfer: order.transfer
             ? {
                 reference: order.transfer.reference,
@@ -697,6 +701,38 @@ export function PersonalSpaceView() {
                   ))
                 )}
               </div>
+            </section>
+          )}
+
+          {/* Carte : commandes en attente dont l'onglet de paiement a été fermé — on
+              remet le lien de règlement à portée de main au lieu de le perdre. */}
+          {overview.orders.some((order) => order.status === 'pending' && order.method === 'carte_bancaire') && (
+            <section className="space-y-4">
+              {overview.orders
+                .filter((order) => order.status === 'pending' && order.method === 'carte_bancaire' && order.paymentUrl)
+                .map((order) => (
+                  <div
+                    key={order.publicId}
+                    className="bg-white border border-[#C48B1A] rounded-lg p-5 space-y-3 text-xs flex flex-wrap items-center justify-between gap-3"
+                    data-order-public-id={order.publicId}
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        Règlement en attente — {formatCurrencyGnf(order.amountGnf)}
+                      </p>
+                      <p className="text-slate-500">
+                        {order.label}
+                        {order.expiresAt ? ` · à régler avant le ${new Date(order.expiresAt).toLocaleString('fr-FR')}` : ''}
+                      </p>
+                    </div>
+                    <a
+                      href={order.paymentUrl ?? '#'}
+                      className="px-4 py-2 bg-[#114B36] hover:bg-[#0B3526] text-white font-semibold rounded-md cursor-pointer"
+                    >
+                      Reprendre le règlement
+                    </a>
+                  </div>
+                ))}
             </section>
           )}
 
