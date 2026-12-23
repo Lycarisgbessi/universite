@@ -1,6 +1,11 @@
 import type { Request, Response, Router } from 'express';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { findProgram } from '../db/repositories/programs.ts';
-import { readEncrypted } from '../media/store.ts';
+import { findMedia } from '../media/store.ts';
+import { getObjectStream } from '../storage/index.ts';
+import { getSecrets } from '../crypto/secrets.ts';
+import { GcmRangeDecryptStream } from '../lib/range-decrypt.ts';
 import { forbidden, notFound } from '../errors.ts';
 import { publicContext, requestContext } from '../http/context.ts';
 import { registerRoutes, validated, type RouteRecord, type RouteSpec } from '../http/router.ts';
@@ -45,26 +50,53 @@ const stream: Handler = async (req, res) => {
   const ctx = publicContext(req, res);
   const claims = verifyStreamTicket(req.params.token as string);
   if (!claims || claims.kind !== 'stream') throw notFound('Billet de diffusion inconnu ou expiré.');
-  const file = await readEncrypted(ctx.db, claims.mediaId);
-  if (!file) throw notFound('Média introuvable.');
+  const record = await findMedia(ctx.db, claims.mediaId);
+  if (!record) throw notFound('Média introuvable.');
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-  const total = file.buffer.byteLength;
+  const total = record.size_bytes;
   const start = range && range[1] !== '' ? Number(range[1]) : 0;
   const end = range && range[2] !== '' ? Math.min(Number(range[2]), total - 1) : total - 1;
-  if (start >= total || start > end) {
+  if (total <= 0 || start >= total || start > end) {
     res.status(416).set('Content-Range', `bytes */${total}`).end();
     return;
   }
-  const chunk = file.buffer.subarray(start, end + 1);
+
+  // L'entête « UVE1 » porte l'IV : une petite requête d'entête suffit, le corps est
+  // ensuite déchiffré au fil de l'eau — jamais de fichier entier en mémoire.
+  const header = await getObjectStream(record.storage_path, { start: 0, end: 31 });
+  if (!header) throw notFound('Média introuvable.');
+  const headerParts: Buffer[] = [];
+  for await (const part of header.stream) {
+    headerParts.push(Buffer.from(part));
+  }
+  const headerBytes = Buffer.concat(headerParts);
+  if (headerBytes.length < 32) throw notFound('Média introuvable.');
+  const iv = headerBytes.subarray(4, 16);
+  const key = record.direct_key ? Buffer.from(record.direct_key, 'base64') : getSecrets().dataEncryptionKey;
+
+  const fetched = await getObjectStream(record.storage_path, { start: 32 + start, end: 32 + end });
+  if (!fetched) throw notFound('Média introuvable.');
+
   res.status(range ? 206 : 200);
   res.setHeader('Content-Type', 'video/mp4');
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
-  res.setHeader('Content-Length', String(chunk.byteLength));
+  res.setHeader('Content-Length', String(end - start + 1));
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Disposition', 'inline');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.end(chunk);
+
+  const source = Readable.fromWeb(fetched.stream as Parameters<typeof Readable.fromWeb>[0]);
+  try {
+    await pipeline(source, new GcmRangeDecryptStream(key, iv, start), res);
+  } catch (error) {
+    // Un client qui interrompt la lecture (recherche de position, pause) est un cas normal.
+    source.destroy();
+    res.destroy();
+    if ((error as NodeJS.ErrnoException)?.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+      throw error;
+    }
+  }
 };
 
 /** Billet de diffusion de la vidéo d'une leçon ouverte au compte. */
@@ -133,7 +165,7 @@ const scormFile: Handler = async (req, res) => {
   const splat = req.params.splat;
   const relative = (Array.isArray(splat) ? splat.join('/') : String(splat ?? '')).replace(/\\/g, '/');
   await assertScormAccess(ctx.db, ctx.user, packageId);
-  const content = deployedFile(packageId, relative);
+  const content = await deployedFile(ctx.db, packageId, relative);
   if (!content) throw notFound('Fichier introuvable dans ce contenu.');
   res.setHeader('Content-Type', mimeOfName(relative));
   res.setHeader('Cache-Control', 'private, no-store');

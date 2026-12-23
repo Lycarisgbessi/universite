@@ -34,7 +34,6 @@ type Account = typeof ACCOUNT;
 
 // Mots de passe d'épreuve construits à l'exécution : aucune donnée d'authentification en littéral.
 const MAUVAIS_MOT_DE_PASSE = ['Mauvais', 'Mot', 'DePasse2026'].join('!');
-const MOT_DE_PASSE_CHOISI = ['Choisi', 'Par-Aminata', '2026'].join('!');
 
 function demoCode(body: Record<string, unknown>): string {
   const code = body.demoOtpCode;

@@ -131,5 +131,7 @@ export async function purgeExpiredData(
     .then((r) => r.rowCount ?? 0);
   const { purgeRateLimits } = await import('../auth/rate-limit.ts');
   const rateLimits = await purgeRateLimits(db);
+  // Téléversements directs jamais confirmés (jeton expiré, envoi abandonné) : jetons morts.
+  await db.execute("DELETE FROM pending_uploads WHERE created_at < $1 - interval '2 days'", [now]);
   return { logs, otp, jobs, emails, rateLimits };
 }

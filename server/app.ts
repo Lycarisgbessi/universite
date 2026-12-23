@@ -12,6 +12,7 @@ import { createApiLimiters, requestLogger, sameOriginJsonOnly, securityHeaders }
 import { logger } from './logger.ts';
 import type { RouteRecord } from './http/router.ts';
 import { mountApiRoutes } from './routes/index.ts';
+import { isBlobStorage } from './storage/index.ts';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(projectRoot, 'dist');
@@ -75,16 +76,19 @@ export function createApp(options: CreateAppOptions): Express {
   app.use(apiNotFoundHandler);
 
   // Visuels publics (ré-encodés en WebP, nom de fichier à empreinte : mise en cache définitive).
-  app.use(
-    '/media',
-    express.static(dataPath('public'), {
-      maxAge: '365d',
-      immutable: true,
-      fallthrough: false,
-      index: false,
-      redirect: false,
-    }),
-  );
+  // En stockage Blob, ils sont servis depuis le CDN : aucune route locale à monter.
+  if (!isBlobStorage()) {
+    app.use(
+      '/media',
+      express.static(dataPath('public'), {
+        maxAge: '365d',
+        immutable: true,
+        fallthrough: false,
+        index: false,
+        redirect: false,
+      }),
+    );
+  }
 
   if (options.vite) {
     app.use(options.vite.middlewares);

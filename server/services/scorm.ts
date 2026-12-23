@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import type { ScormPackageDto } from '../../shared/api/content.ts';
@@ -7,9 +8,10 @@ import type { Db } from '../db/client.ts';
 import * as contentRepo from '../db/repositories/content.ts';
 import type { ScormAttemptListRow, ScormPackageRow } from '../db/repositories/content.ts';
 import { badRequest, notFound } from '../errors.ts';
-import { storeEncrypted } from '../media/store.ts';
+import { readEncrypted, storeEncrypted } from '../media/store.ts';
 import type { UploadedFile } from '../media/upload.ts';
 import { displayName } from '../lib/serializers.ts';
+import { isBlobStorage } from '../storage/index.ts';
 
 /**
  * Contenus SCORM 1.2 et 2004. Le colis versé est contrôlé (archive, manifeste), conservé
@@ -24,6 +26,12 @@ const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_SUSPEND_DATA = 4096;
 
 const SCORM_DIR = (packageId: number): string => path.join('scorm', String(packageId));
+
+/** Racine du déploiement d'un colis : données locales, ou disque éphémère de l'instance en Blob. */
+const deployedRoot = (packageId: number): string =>
+  isBlobStorage()
+    ? path.join(os.tmpdir(), 'universite-valmont', 'scorm', String(packageId))
+    : dataPath(SCORM_DIR(packageId));
 
 interface ManifestInfo {
   version: '1.2' | '2004';
@@ -99,7 +107,7 @@ function deploy(zipPath: Buffer, packageId: number): void {
   if (entries.length === 0) throw badRequest('Archive vide : aucun contenu SCORM à déployer.');
   if (entries.length > MAX_ENTRIES) throw badRequest(`Archive trop fournie : ${MAX_ENTRIES} fichiers au plus.`);
   let total = 0;
-  const root = path.resolve(dataPath(SCORM_DIR(packageId)));
+  const root = path.resolve(deployedRoot(packageId));
   for (const entry of entries) {
     const name = entry.entryName.replace(/\\/g, '/');
     if (path.isAbsolute(name) || name.split('/').includes('..')) {
@@ -163,6 +171,37 @@ export async function uploadScormPackage(
   return row;
 }
 
+/**
+ * Crée un colis à partir d'un média déjà stocké (téléversement direct du navigateur vers
+ * le Blob) : mêmes contrôles que le téléversement classique, sans réception ni rechiffrement.
+ */
+export async function createPackageFromMedia(
+  db: Db,
+  input: { programId: number; mediaId: number; ownerId: number; title: string; originalName: string },
+): Promise<ScormPackageRow> {
+  const media = await readEncrypted(db, input.mediaId);
+  if (!media) throw notFound('Média introuvable.');
+  const manifestName = findManifestName(media.buffer);
+  if (!manifestName) {
+    throw badRequest(
+      'Ce fichier n’est pas un contenu SCORM : manifeste imsmanifest.xml absent à la racine de l’archive.',
+    );
+  }
+  const manifest = parseManifest(new AdmZip(media.buffer).readAsText(manifestName) ?? '');
+  const row = await contentRepo.insertScormPackage(db, {
+    program_id: input.programId,
+    media_id: input.mediaId,
+    original_name: input.originalName,
+    title: input.title,
+    version: manifest.version,
+    launch_url: manifest.launchUrl,
+    items_json: manifest.items,
+    uploaded_by: input.ownerId,
+  });
+  deploy(media.buffer, row.id);
+  return row;
+}
+
 const findManifestName = (buffer: Buffer): string | null => {
   const zip = new AdmZip(buffer);
   const entry = zip.getEntry('imsmanifest.xml');
@@ -175,14 +214,36 @@ export async function deleteScormPackage(db: Db, packageId: number): Promise<voi
   if (!row) throw notFound('Contenu SCORM introuvable.');
   if (row.module_id) throw badRequest('Ce contenu est attaché à un module : détachez-le d’abord.');
   await db.execute('DELETE FROM scorm_packages WHERE id = $1', [packageId]);
-  await fs.promises.rm(dataPath(SCORM_DIR(packageId)), { recursive: true, force: true });
+  await fs.promises.rm(deployedRoot(packageId), { recursive: true, force: true });
 }
 
-/** Fichier déployé, lisible dans la limite du dossier du colis. */
-export function deployedFile(packageId: number, relativePath: string): Buffer | null {
-  const root = path.resolve(dataPath(SCORM_DIR(packageId)));
+/** Rematérialisations en cours : une seule décompression par colis, malgré les demandes concurrentes. */
+const materializing = new Map<number, Promise<void>>();
+
+/** Redéploie un colis depuis son média chiffré : le disque d'une instance Blob est éphémère. */
+async function materializePackage(db: Db, packageId: number): Promise<void> {
+  const pending = materializing.get(packageId);
+  if (pending) return pending;
+  const promise = (async () => {
+    const row = await contentRepo.findScormPackage(db, packageId);
+    if (!row) return;
+    const media = await readEncrypted(db, row.media_id);
+    if (media) deploy(media.buffer, packageId);
+  })();
+  materializing.set(packageId, promise);
+  try {
+    await promise;
+  } finally {
+    materializing.delete(packageId);
+  }
+}
+
+/** Fichier déployé, lisible dans la limite du dossier du colis ; rematérialisé au besoin en Blob. */
+export async function deployedFile(db: Db, packageId: number, relativePath: string): Promise<Buffer | null> {
+  const root = path.resolve(deployedRoot(packageId));
   const target = path.resolve(root, relativePath);
   if (target !== root && !target.startsWith(root + path.sep)) return null;
+  if (!fs.existsSync(target) && isBlobStorage()) await materializePackage(db, packageId);
   if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return null;
   return fs.readFileSync(target);
 }

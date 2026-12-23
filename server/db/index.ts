@@ -30,7 +30,7 @@ function embeddedDataDir(): string {
  */
 export async function connectDatabase(): Promise<Database> {
   if (config.DATABASE_URL) {
-    const pool = createPool(config.DATABASE_URL);
+    const pool = createPool(config.DATABASE_URL, { max: config.DB_POOL_MAX });
     await pool.query('SELECT 1');
     const db = createDb(pool);
     await migrate(db);

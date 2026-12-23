@@ -1,4 +1,5 @@
 import { configureEmailWorker, processEmailQueue } from '../email/queue.ts';
+import { config } from '../config.ts';
 import type { Db } from '../db/client.ts';
 import { runDueTasks } from './tasks.ts';
 import { logger } from '../logger.ts';
@@ -7,6 +8,11 @@ export interface WorkerContext {
   db: Db;
   resendApiKey?: string;
   fromEmail: string;
+}
+
+/** Contexte du worker d'e-mails, construit depuis la configuration de l'application. */
+export function emailWorkerContext(db: Db): WorkerContext {
+  return { db, resendApiKey: config.RESEND_API_KEY, fromEmail: config.RESEND_FROM_EMAIL };
 }
 
 export interface Workers {

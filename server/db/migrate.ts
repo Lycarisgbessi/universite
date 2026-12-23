@@ -50,6 +50,23 @@ export async function migrate(db: Db): Promise<MigrateResult> {
     }
   }
 
+  // Le verrou est non bloquant : si une autre instance le tient, on attend et on réessaie —
+  // plusieurs instances peuvent démarrer en parallèle (fonctions serverless au froid).
+  let lastLockError: Error | null = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      return await runMigrations(db, migrations);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes('Une autre instance applique déjà les migrations.')) throw error;
+      lastLockError = error instanceof Error ? error : new Error(message);
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+    }
+  }
+  throw lastLockError ?? new Error('Verrou de migration indisponible.');
+}
+
+function runMigrations(db: Db, migrations: Migration[]): Promise<MigrateResult> {
   return db.tx(async (tx) => {
     const lock = await tx.one<{ locked: boolean }>('SELECT pg_try_advisory_xact_lock($1) AS locked', [
       MIGRATION_LOCK_ID,

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build && node scripts/migrate.ts",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/app" }],
+  "functions": {
+    "api/app.ts": { "memory": 1024, "maxDuration": 60 },
+    "api/cron/tasks.ts": { "memory": 1024, "maxDuration": 60 }
+  },
+  "crons": [{ "path": "/api/cron/tasks", "schedule": "0 3 * * *" }]
+}

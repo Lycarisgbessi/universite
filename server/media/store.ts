@@ -1,10 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import sharp from 'sharp';
-import { dataPath } from '../config.ts';
 import { decryptBuffer, encryptBuffer, isEncryptedFile, sha256Of } from '../crypto/boxes.ts';
 import { getSecrets } from '../crypto/secrets.ts';
 import type { Db } from '../db/client.ts';
+import {
+  blobDownloadUrl,
+  deleteObject,
+  deleteObjects,
+  getObject,
+  isBlobStorage,
+  publicBlobUrl,
+  putObject,
+} from '../storage/index.ts';
 import { randomToken } from '../lib/ids.ts';
 
 /** Natures de fichier gérées par la plateforme. */
@@ -29,6 +35,8 @@ export interface MediaRecord {
   size_bytes: number;
   storage_path: string;
   sha256: string;
+  /** Clé de chiffrement propre au fichier (téléversement direct chiffré par le navigateur). */
+  direct_key: string | null;
   status: string;
   metadata_json: unknown;
   created_at: Date;
@@ -49,26 +57,18 @@ export function metadataOf(record: MediaRecord): Record<string, unknown> {
     : {};
 }
 
-/** Écrit un fichier sans état intermédiaire visible : fichier temporaire, puis renommage. */
-async function writeFileAtomic(target: string, data: Buffer): Promise<void> {
-  await fs.promises.mkdir(path.dirname(target), { recursive: true });
-  const temporary = `${target}.${randomToken(6)}.tmp`;
-  await fs.promises.writeFile(temporary, data, { mode: 0o600 });
-  await fs.promises.rename(temporary, target);
-}
-
 /**
- * Range un fichier chiffré sur le disque (AES-256-GCM) et sa description en base.
+ * Range un fichier chiffré dans le stockage (AES-256-GCM) et sa description en base.
  * Le nom d'origine n'est jamais utilisé comme chemin : aucun fichier ne peut écraser un autre.
  */
 export async function storeEncrypted(db: Db, input: StoreInput): Promise<MediaRecord> {
   const storagePath = ['files', input.kind, randomToken(2), `${randomToken(16)}.bin`].join('/');
-  await writeFileAtomic(dataPath(storagePath), encryptBuffer(input.buffer, getSecrets().dataEncryptionKey));
+  await putObject(storagePath, encryptBuffer(input.buffer, getSecrets().dataEncryptionKey));
 
   const record = await db.one<MediaRecord>(
     `INSERT INTO media_assets (kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, encryption_iv, status, metadata_json)
      VALUES ($1, $2, $3, $4, $5, $6, $7, 'UVE1', 'ready', $8::jsonb)
-     RETURNING id, kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, status, metadata_json, created_at`,
+     RETURNING id, kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, direct_key, status, metadata_json, created_at`,
     [
       input.kind,
       input.ownerId ?? null,
@@ -81,7 +81,7 @@ export async function storeEncrypted(db: Db, input: StoreInput): Promise<MediaRe
     ],
   );
   if (!record) {
-    await fs.promises.rm(dataPath(storagePath), { force: true });
+    await deleteObject(storagePath);
     throw new Error('Enregistrement du fichier impossible.');
   }
   return record;
@@ -92,10 +92,15 @@ export async function readEncrypted(db: Db, mediaId: number): Promise<{ record: 
   const record = await findMedia(db, mediaId);
   if (!record) return null;
 
-  const file = await fs.promises.readFile(dataPath(record.storage_path));
+  const file = await getObject(record.storage_path);
+  // Fichier absent du stockage : la route répondra « introuvable », comme pour le média inconnu.
+  if (!file) return null;
   if (!isEncryptedFile(file)) throw new Error(`Le fichier ${record.id} n'est pas au format chiffré attendu.`);
-  const plain = decryptBuffer(file, getSecrets().dataEncryptionKey);
-  if (sha256Of(plain) !== record.sha256) {
+  // Un média téléversé en direct (chiffré par le navigateur) a sa propre clé ;
+  // son empreinte complète n'est pas connue du serveur : l'intégrité repose sur le sceau GCM.
+  const key = record.direct_key ? Buffer.from(record.direct_key, 'base64') : getSecrets().dataEncryptionKey;
+  const plain = decryptBuffer(file, key);
+  if (!record.direct_key && sha256Of(plain) !== record.sha256) {
     throw new Error(`Intégrité du fichier ${record.id} non vérifiée : contenu modifié.`);
   }
   return { record, buffer: plain };
@@ -103,17 +108,17 @@ export async function readEncrypted(db: Db, mediaId: number): Promise<{ record: 
 
 export async function findMedia(db: Db, mediaId: number): Promise<MediaRecord | null> {
   return db.one<MediaRecord>(
-    `SELECT id, kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, status, metadata_json, created_at
+    `SELECT id, kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, direct_key, status, metadata_json, created_at
      FROM media_assets WHERE id = $1`,
     [mediaId],
   );
 }
 
-/** Supprime un fichier : le disque d'abord, puis la description. */
+/** Supprime un fichier : le stockage d'abord, puis la description. */
 export async function deleteMedia(db: Db, mediaId: number): Promise<boolean> {
   const record = await findMedia(db, mediaId);
   if (!record) return false;
-  await fs.promises.rm(dataPath(record.storage_path), { force: true });
+  await deleteObject(record.storage_path);
   const result = await db.execute('DELETE FROM media_assets WHERE id = $1', [mediaId]);
   return (result.rowCount ?? 0) > 0;
 }
@@ -132,9 +137,9 @@ export async function forgetMedia(tx: Db, ids: number[]): Promise<string[]> {
   return rows.map((row) => row.storage_path);
 }
 
-/** Efface du disque des fichiers dont la description a déjà été retirée de la base. */
+/** Efface du stockage des fichiers dont la description a déjà été retirée de la base. */
 export async function removeStoredFiles(paths: string[]): Promise<void> {
-  await Promise.all(paths.map((stored) => fs.promises.rm(dataPath(stored), { force: true })));
+  await deleteObjects(paths);
 }
 
 export const PUBLIC_IMAGE_WIDTH = 1600;
@@ -154,19 +159,29 @@ export async function storePublicImage(
     .toBuffer();
   const digest = sha256Of(webp);
   const storagePath = `public/images/${digest.slice(0, 2)}/${digest.slice(0, 20)}.webp`;
-  await writeFileAtomic(dataPath(storagePath), webp);
+  await putObject(storagePath, webp);
+  // En mode Blob, l'URL publique du magasin est gardée dans les métadonnées :
+  // l'image est servie par le CDN sans passer par le serveur.
+  const metadata = isBlobStorage() ? { blobUrl: await blobDownloadUrl(storagePath) } : {};
 
   const record = await db.one<MediaRecord>(
     `INSERT INTO media_assets (kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, status, metadata_json)
-     VALUES ('image', $1, $2, 'image/webp', $3, $4, $5, 'ready', '{}'::jsonb)
-     RETURNING id, kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, status, metadata_json, created_at`,
-    [input.ownerId, input.originalName.slice(0, 255), webp.byteLength, storagePath, digest],
+     VALUES ('image', $1, $2, 'image/webp', $3, $4, $5, 'ready', $6::jsonb)
+     RETURNING id, kind, owner_id, original_name, mime, size_bytes, storage_path, sha256, direct_key, status, metadata_json, created_at`,
+    [input.ownerId, input.originalName.slice(0, 255), webp.byteLength, storagePath, digest, JSON.stringify(metadata)],
   );
-  if (!record) throw new Error('Enregistrement de l’image impossible.');
+  if (!record) {
+    await deleteObject(storagePath);
+    throw new Error('Enregistrement de l’image impossible.');
+  }
   return record;
 }
 
 /** Adresse publique d'une image enregistrée par storePublicImage. */
 export function publicImageUrl(record: MediaRecord): string {
+  const metadataBlobUrl = metadataOf(record).blobUrl;
+  if (typeof metadataBlobUrl === 'string' && metadataBlobUrl.length > 0) return metadataBlobUrl;
+  const blobUrl = publicBlobUrl(record.storage_path);
+  if (blobUrl) return blobUrl;
   return `/media/${record.storage_path.replace(/^public\//, '')}`;
 }

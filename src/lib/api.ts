@@ -73,6 +73,108 @@ export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return parse<T>(response);
 }
 
+// --- Téléversement direct (navigateur → stockage objet, chiffré côté client) ---
+//
+// Les gros fichiers ne traversent jamais la fonction serverless (corps borné à ~4,5 Mo) :
+// le serveur délivre un jeton client Vercel Blob et une clé AES-256-GCM (une par fichier),
+// le navigateur chiffre le contenu puis verse le chiffré directement au stockage, et une
+// requête finale transforme la ligne en attente en média définitif.
+
+/** Natures de fichier prises en charge par le téléversement direct. */
+export type DirectUploadKind = 'video' | 'document' | 'image' | 'scorm';
+
+/** Média enregistré après confirmation d'un téléversement direct. */
+export interface DirectUploadMedia {
+  id: number;
+  kind: string;
+  originalName: string;
+  mime: string;
+  sizeBytes: number;
+  storagePath: string;
+}
+
+export interface DirectUploadProgress {
+  phase: 'encrypting' | 'uploading' | 'finalizing';
+  percentage: number;
+}
+
+export type DirectUploadProgressListener = (progress: DirectUploadProgress) => void;
+
+/** Octets → base64 (le vecteur d'initialisation repart vers le serveur). */
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+/** Base64 → octets (la clé de chiffrement arrive du serveur). */
+function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+/**
+ * Téléverse un fichier en direct : jeton et clé demandés au serveur, contenu chiffré
+ * localement (AES-256-GCM, IV de 12 octets tiré ici), envoi direct au stockage objet
+ * puis confirmation. La progression, si écoutée, décrit les trois phases.
+ */
+export async function uploadDirect(
+  kind: DirectUploadKind,
+  file: File,
+  onProgress?: DirectUploadProgressListener,
+): Promise<DirectUploadMedia> {
+  const issued = await apiRequest<{ token: string; pathname: string; fileKey: string }>(
+    '/api/uploads/direct-token',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        kind,
+        sizeBytes: file.size,
+        contentType: file.type || 'application/octet-stream',
+        originalName: file.name,
+      }),
+    },
+  );
+
+  onProgress?.({ phase: 'encrypting', percentage: 0 });
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey('raw', base64ToBytes(issued.fileKey), 'AES-GCM', false, ['encrypt']);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await file.arrayBuffer()));
+  // Format « UVE1 » du serveur : entête, IV, sceau (les 16 derniers octets WebCrypto),
+  // puis le texte chiffré. Le serveur lit le fichier dans cet ordre exact.
+  const magic = new TextEncoder().encode('UVE1');
+  const seal = sealed.subarray(sealed.length - 16);
+  const body = sealed.subarray(0, sealed.length - 16);
+  const frame = new Uint8Array(magic.length + iv.length + seal.length + body.length);
+  frame.set(magic, 0);
+  frame.set(iv, magic.length);
+  frame.set(seal, magic.length + iv.length);
+  frame.set(body, magic.length + iv.length + seal.length);
+
+  onProgress?.({ phase: 'uploading', percentage: 0 });
+  const payload = new Blob([frame], { type: 'application/octet-stream' });
+  const { put } = await import('@vercel/blob/client');
+  await put(issued.pathname, payload, {
+    access: 'public',
+    token: issued.token,
+    contentType: 'application/octet-stream',
+    // Au-delà de 100 Mo, l'envoi découpé évite qu'un incident reprenne tout à zéro.
+    multipart: payload.size > 100 * 1024 * 1024,
+    onUploadProgress: (event) => onProgress?.({ phase: 'uploading', percentage: event.percentage }),
+  });
+
+  onProgress?.({ phase: 'finalizing', percentage: 100 });
+  const confirmed = await apiRequest<{ media: DirectUploadMedia }>('/api/uploads/direct-complete', {
+    method: 'POST',
+    body: JSON.stringify({ pathname: issued.pathname, iv: bytesToBase64(iv) }),
+  });
+  return confirmed.media;
+}
+
 /** Retélécharge un fichier personnel (PDF, CSV, image) remis par l'API. */
 export async function apiDownload(path: string, fileName: string): Promise<void> {
   const response = await fetch(path, { credentials: 'same-origin' });

@@ -18,6 +18,7 @@ import { mountLmsRoutes } from './lms.ts';
 import { mountPaymentRoutes } from './payments.ts';
 import { mountProgramRoutes } from './programs.ts';
 import { mountTeachingRoutes } from './teaching.ts';
+import { mountUploadsRoutes } from './uploads.ts';
 import { mountWebhookRoutes } from './webhooks.ts';
 
 /**
@@ -50,5 +51,6 @@ export function mountApiRoutes(api: Router, records: RouteRecord[], limiters: Ap
   mountAdminSettingsRoutes(api, records);
   mountAdminLogRoutes(api, records);
   mountAdminDashboardRoutes(api, records);
+  mountUploadsRoutes(api, records);
   mountWebhookRoutes(api, records);
 }

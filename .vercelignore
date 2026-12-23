@@ -1,0 +1,17 @@
+# Secrets et données locales : jamais envoyés sur la plateforme.
+.env
+.env.*
+.data/
+
+# Construit sur la plateforme (buildCommand), inutile en amont.
+dist/
+
+# Développement, tests et documentation du dépôt.
+.git/
+tests/
+docs/
+.mimosa/
+
+# Documents à la racine, README conservé.
+/*.md
+!README.md

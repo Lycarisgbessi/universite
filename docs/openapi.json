@@ -68,6 +68,9 @@
       "name": "Administration — Tableau de bord et exports"
     },
     {
+      "name": "Fichiers"
+    },
+    {
       "name": "Webhooks"
     }
   ],
@@ -3264,6 +3267,53 @@
         ]
       }
     },
+    "/api/teaching/lessons/:lessonId/video-from-media": {
+      "post": {
+        "summary": "Rattacher à la leçon une vidéo déjà téléversée en direct",
+        "tags": ["Portail enseignant"],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
     "/api/teaching/lessons/:lessonId/document": {
       "post": {
         "summary": "Verser le document PDF d’une leçon (chiffré au repos)",
@@ -3301,6 +3351,53 @@
             "description": "Identifiants du chemin (validés par zod)"
           }
         ]
+      }
+    },
+    "/api/teaching/lessons/:lessonId/document-from-media": {
+      "post": {
+        "summary": "Rattacher à la leçon un document déjà téléversé en direct",
+        "tags": ["Portail enseignant"],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {},
+            "description": "Identifiants du chemin (validés par zod)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
       }
     },
     "/api/teaching/programs/:programId/scorm": {
@@ -6240,6 +6337,123 @@
           }
         },
         "description": "Droit requis : students:read_all."
+      }
+    },
+    "/api/uploads/direct-token": {
+      "post": {
+        "summary": "Délivre un jeton de téléversement direct (navigateur → stockage objet, chiffré côté client)",
+        "tags": ["Fichiers"],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/uploads/direct-complete": {
+      "post": {
+        "summary": "Confirme un téléversement direct et enregistre le média associé",
+        "tags": ["Fichiers"],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/uploads/scorm/from-media": {
+      "post": {
+        "summary": "Crée, pour une formation, un colis SCORM depuis un média déjà téléversé",
+        "tags": ["Fichiers"],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Requête invalide (VALIDATION_ERROR ou BAD_REQUEST)"
+          },
+          "401": {
+            "description": "Session absente ou expirée"
+          },
+          "403": {
+            "description": "Droits insuffisants (FORBIDDEN, ou jeton CSRF manquant)"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          },
+          "429": {
+            "description": "Limite de débit atteinte"
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête dans la réponse)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
       }
     },
     "/api/webhooks/resend": {

@@ -1,4 +1,5 @@
-import { config, isDemo } from '../config.ts';
+import { waitUntil } from '@vercel/functions';
+import { config, isDemo, isVercel } from '../config.ts';
 import { decryptText, encryptText, isEncryptedText } from '../crypto/boxes.ts';
 import { getSecrets } from '../crypto/secrets.ts';
 import type { Db } from '../db/client.ts';
@@ -107,6 +108,26 @@ export function kickEmailWorker(): void {
   if (!workerContext || kickScheduled) return;
   kickScheduled = true;
   const context = workerContext;
+  if (isVercel) {
+    // Instance serverless : le processus peut s'arrêter dès la réponse rendue, waitUntil
+    // prolonge sa vie le temps du passage dans la file. La promesse transmise ne rejette
+    // jamais et waitUntil ne doit pas lever : tout est entouré.
+    try {
+      waitUntil(
+        processEmailQueue(context)
+          .catch((error) => {
+            logger.error({ err: error }, 'Erreur du worker d’e-mails');
+          })
+          .finally(() => {
+            kickScheduled = false;
+          }),
+      );
+    } catch (error) {
+      kickScheduled = false;
+      logger.error({ err: error }, 'Attente d’arrière-plan indisponible : envoi reporté au cron');
+    }
+    return;
+  }
   setTimeout(() => {
     kickScheduled = false;
     processEmailQueue(context).catch((error) => {
@@ -134,10 +155,12 @@ async function attemptDelivery(
     return { outcome: 'sent', providerId: 'demo-inbox', error: null };
   }
   if (!ctx.resendApiKey) {
+    // Réessayer ne changerait rien tant que la clé manque : échec immédiat plutôt que
+    // cinq tentatives à vide.
     return {
-      outcome: job.attempts + 1 >= MAX_ATTEMPTS ? 'failed' : 'retry',
+      outcome: 'failed',
       providerId: null,
-      error: 'RESEND_API_KEY absent : envoi réel impossible.',
+      error: 'RESEND_API_KEY absente : envoi réel impossible. Configurez la clé pour activer les e-mails.',
     };
   }
   const result = await sendWithResend({

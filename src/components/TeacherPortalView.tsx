@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { BookOpen, Calendar, FileText, GraduationCap, Video } from 'lucide-react';
-import { apiRequest, apiUpload, apiDownload } from '../lib/api';
+import { apiRequest, apiUpload, apiDownload, uploadDirect, type DirectUploadProgress } from '../lib/api';
 import { useSession } from '../lib/session';
 import type { ProgramDto } from '../../shared/api/programs.ts';
 import type { TeachingProgramDto, TeachingLessonDto, WebinarDto } from '../../shared/api/content.ts';
@@ -14,6 +14,18 @@ import type { ConversationDto, MessageDto } from '../../shared/api/content.ts';
  */
 
 const LESSON_KINDS = ['text', 'video', 'document', 'link', 'quiz', 'webinar'] as const;
+
+/**
+ * Plafond du versement « inline » (dans le corps de la requête) : au-delà, le fichier part
+ * en téléversement direct chiffré, hors de la fonction serverless (limite Vercel ~4,5 Mo).
+ */
+const INLINE_LIMIT = 4 * 1024 * 1024;
+
+const describeProgress = (progress: DirectUploadProgress): string => {
+  if (progress.phase === 'encrypting') return 'Chiffrement du fichier…';
+  if (progress.phase === 'uploading') return `Envoi du fichier… ${Math.round(progress.percentage)} %`;
+  return 'Finalisation du média…';
+};
 
 export function TeacherPortalView() {
   const navigate = useNavigate();
@@ -28,6 +40,7 @@ export function TeacherPortalView() {
   const [threadMessages, setThreadMessages] = useState<MessageDto[]>([]);
   const [reply, setReply] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [tab, setTab] = useState<'contenu' | 'examens' | 'classes' | 'messagerie'>('contenu');
 
   const isTeacher = session.user && session.hasPermission('courses:edit_own');
@@ -123,6 +136,26 @@ export function TeacherPortalView() {
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
+      if (file.size > INLINE_LIMIT) {
+        // Gros fichier : versement direct chiffré, hors de la fonction serverless,
+        // puis rattachement à la leçon depuis l'identifiant du média créé.
+        try {
+          const media = await uploadDirect(which, file, (progress) => setUploadStatus(describeProgress(progress)));
+          setUploadStatus('Rattachement à la leçon…');
+          await apiRequest(`/api/teaching/lessons/${lessonId}/${which}-from-media`, {
+            method: 'POST',
+            body: JSON.stringify({ mediaId: media.id }),
+          });
+          setUploadStatus(null);
+          setNotice(
+            `« ${media.originalName} » a été versé et chiffré (${Math.round(media.sizeBytes / (1024 * 1024))} Mo).`,
+          );
+        } catch (err) {
+          setUploadStatus(null);
+          setNotice(err instanceof Error ? err.message : 'Versement direct refusé.');
+        }
+        return;
+      }
       const form = new FormData();
       form.append('file', file);
       const res = await apiUpload<{ hasVideo?: boolean; hasDocument?: boolean }>(
@@ -133,6 +166,40 @@ export function TeacherPortalView() {
         return null;
       });
       if (res && activeProgramId) await loadTeaching(activeProgramId);
+    };
+    input.click();
+  };
+
+  const uploadScormPackage = async (): Promise<void> => {
+    if (!activeProgramId) return;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.zip,application/zip';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const title = window.prompt('Titre du contenu SCORM :', file.name.replace(/\.zip$/i, ''));
+      if (!title) return;
+      try {
+        if (file.size > INLINE_LIMIT) {
+          // Gros colis : versement direct chiffré, puis création du colis depuis le média.
+          const media = await uploadDirect('scorm', file, (progress) => setUploadStatus(describeProgress(progress)));
+          await apiRequest('/api/uploads/scorm/from-media', {
+            method: 'POST',
+            body: JSON.stringify({ programId: activeProgramId, mediaId: media.id, title }),
+          });
+        } else {
+          const form = new FormData();
+          form.append('file', file);
+          await apiUpload(`/api/teaching/programs/${activeProgramId}/scorm`, form);
+        }
+        setUploadStatus(null);
+        setNotice('Contenu SCORM versé.');
+        await loadTeaching(activeProgramId);
+      } catch (err) {
+        setUploadStatus(null);
+        setNotice(err instanceof Error ? err.message : 'Versement SCORM refusé.');
+      }
     };
     input.click();
   };
@@ -243,6 +310,12 @@ export function TeacherPortalView() {
         </div>
       )}
 
+      {uploadStatus && (
+        <div role="status" className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900">
+          {uploadStatus}
+        </div>
+      )}
+
       <div className="flex gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 w-fit text-xs">
         {(
           [
@@ -267,13 +340,22 @@ export function TeacherPortalView() {
 
       {tab === 'contenu' && teaching && (
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => void addModule()}
-            className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
-          >
-            Ajouter un module
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void addModule()}
+              className="px-4 py-2 bg-[#114B36] text-white text-xs font-semibold rounded-md cursor-pointer"
+            >
+              Ajouter un module
+            </button>
+            <button
+              type="button"
+              onClick={() => void uploadScormPackage()}
+              className="px-4 py-2 border border-[#114B36] text-[#114B36] text-xs font-semibold rounded-md cursor-pointer"
+            >
+              Verser un contenu SCORM (zip)
+            </button>
+          </div>
           {teaching.modules.map((module) => (
             <div key={module.id} className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
               <div className="flex items-center justify-between gap-3">

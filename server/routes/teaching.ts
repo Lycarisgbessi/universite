@@ -4,6 +4,8 @@ import { requestContext } from '../http/context.ts';
 import { registerRoutes, validated, type RouteRecord, type RouteSpec } from '../http/router.ts';
 import {
   LessonIdParams,
+  LessonMediaFromExistingSchema,
+  type LessonMediaFromExistingInput,
   ModuleIdParams,
   ProgramIdParams,
   ScormIdParams,
@@ -28,6 +30,7 @@ import { UPLOAD_LIMITS } from '../lib/constants.ts';
 import { uploadMiddleware, uploadedFile } from '../media/upload.ts';
 import {
   attachLessonMedia,
+  attachLessonMediaFromExisting,
   createLesson,
   createModule,
   deleteLesson,
@@ -121,6 +124,22 @@ const attachDocument: Handler = async (req, res) => {
   const ctx = requestContext(req, res);
   const { lessonId } = validated<{ lessonId: number }>(req, 'params');
   res.json(await attachLessonMedia(ctx.db, actorOf(req, res), lessonId, 'document', uploadedFile(req)));
+};
+
+/** Rattachement d'une vidéo déjà téléversée en direct (gros fichiers, navigateur → Blob). */
+const attachVideoFromExisting: Handler = async (req, res) => {
+  const ctx = requestContext(req, res);
+  const { lessonId } = validated<{ lessonId: number }>(req, 'params');
+  const { mediaId } = validated<LessonMediaFromExistingInput>(req, 'body');
+  res.json(await attachLessonMediaFromExisting(ctx.db, actorOf(req, res), lessonId, 'video', mediaId));
+};
+
+/** Rattachement d'un document déjà téléversé en direct (gros fichiers, navigateur → Blob). */
+const attachDocumentFromExisting: Handler = async (req, res) => {
+  const ctx = requestContext(req, res);
+  const { lessonId } = validated<{ lessonId: number }>(req, 'params');
+  const { mediaId } = validated<LessonMediaFromExistingInput>(req, 'body');
+  res.json(await attachLessonMediaFromExisting(ctx.db, actorOf(req, res), lessonId, 'document', mediaId));
 };
 
 const uploadScorm: Handler = async (req, res) => {
@@ -339,6 +358,16 @@ export function teachingRouteSpecs(): RouteSpec[] {
     },
     {
       method: 'post',
+      path: '/api/teaching/lessons/:lessonId/video-from-media',
+      summary: 'Rattacher à la leçon une vidéo déjà téléversée en direct',
+      tags: [TAG],
+      auth: 'session',
+      params: LessonIdParams,
+      body: LessonMediaFromExistingSchema,
+      handler: attachVideoFromExisting,
+    },
+    {
+      method: 'post',
       path: '/api/teaching/lessons/:lessonId/document',
       summary: 'Verser le document PDF d’une leçon (chiffré au repos)',
       tags: [TAG],
@@ -346,6 +375,16 @@ export function teachingRouteSpecs(): RouteSpec[] {
       params: LessonIdParams,
       middleware: [uploadMiddleware(UPLOAD_LIMITS.lessonDocument)],
       handler: attachDocument,
+    },
+    {
+      method: 'post',
+      path: '/api/teaching/lessons/:lessonId/document-from-media',
+      summary: 'Rattacher à la leçon un document déjà téléversé en direct',
+      tags: [TAG],
+      auth: 'session',
+      params: LessonIdParams,
+      body: LessonMediaFromExistingSchema,
+      handler: attachDocumentFromExisting,
     },
     {
       method: 'post',

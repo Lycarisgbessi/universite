@@ -46,6 +46,14 @@ export type TeachingLessonCreateInput = z.infer<typeof TeachingLessonCreateSchem
 export const TeachingLessonPatchSchema = TeachingLessonCreateSchema.omit({ kind: true }).partial().strict();
 export type TeachingLessonPatchInput = z.infer<typeof TeachingLessonPatchSchema>;
 
+/** Rattachement d'un média déjà téléversé en direct (navigateur → stockage objet). */
+export const LessonMediaFromExistingSchema = z
+  .object({
+    mediaId: z.coerce.number({ error: 'Média invalide.' }).int().positive(),
+  })
+  .strict();
+export type LessonMediaFromExistingInput = z.infer<typeof LessonMediaFromExistingSchema>;
+
 export const ProgramIdParams = z.object({
   programId: z.coerce.number({ error: 'Formation invalide.' }).int().positive(),
 });

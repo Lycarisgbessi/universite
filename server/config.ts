@@ -44,6 +44,13 @@ const ConfigSchema = z.object({
   RESEND_FROM_EMAIL: z.string().default('Université Valmont <scolarite@universite-valmont.edu>'),
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
 
+  // Secret du endpoint de cron (Authorization: Bearer, envoyé par la plateforme Vercel).
+  CRON_SECRET: z.string().min(16).optional(),
+  // Connexions simultanées du pool par instance (2 conseillé en serverless).
+  DB_POOL_MAX: int(10).pipe(z.number().int().min(1).max(50)),
+  // Base publique du magasin Blob (images servies en CDN) ; ex. https://xxx.public.blob.vercel-storage.com
+  BLOB_PUBLIC_BASE_URL: z.string().url().optional(),
+
   PAYMENT_PROVIDER: z.enum(['sandbox', 'bank_only', 'stripe']).default('sandbox'),
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
@@ -87,7 +94,8 @@ function load(): AppConfig {
     if (!config.AUTH_SESSION_SECRET) problems.push('AUTH_SESSION_SECRET est obligatoire en production.');
     if (!config.DATA_ENCRYPTION_KEY) problems.push('DATA_ENCRYPTION_KEY est obligatoire en production.');
     if (!config.CERTIFICATE_SIGNING_KEY) problems.push('CERTIFICATE_SIGNING_KEY est obligatoire en production.');
-    if (!config.RESEND_API_KEY) problems.push('RESEND_API_KEY est obligatoire en production.');
+    // RESEND_API_KEY reste optionnel : sans elle, le serveur démarre mais l'envoi d'e-mails
+    // (dont les codes de double facteur) échoue explicitement jusqu'à configuration du fournisseur.
     if (problems.length > 0) {
       throw new Error(`Démarrage refusé en production :\n${problems.map((p) => `- ${p}`).join('\n')}`);
     }
@@ -121,6 +129,8 @@ export const config: AppConfig = load();
 export const isDemo = config.APP_MODE === 'demo';
 export const isTest = config.NODE_ENV === 'test';
 export const isProduction = config.NODE_ENV === 'production';
+/** Exécution dans une fonction serverless Vercel (pas de processus persistant). */
+export const isVercel = process.env.VERCEL === '1';
 
 export function dataPath(...segments: string[]): string {
   return path.join(config.DATA_DIR, ...segments);

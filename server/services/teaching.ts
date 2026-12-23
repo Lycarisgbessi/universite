@@ -10,7 +10,7 @@ import type { Db } from '../db/client.ts';
 import { findProgram } from '../db/repositories/programs.ts';
 import * as lessons from '../db/repositories/lessons.ts';
 import type { LessonRow, ModuleRow, ProgramLessonRow } from '../db/repositories/lessons.ts';
-import { storeEncrypted, deleteMedia } from '../media/store.ts';
+import { storeEncrypted, deleteMedia, findMedia } from '../media/store.ts';
 import { badRequest, conflict, forbidden, notFound } from '../errors.ts';
 import { issueStreamTicket, streamUrlOf } from '../lib/stream-tickets.ts';
 import type { RoomViewer } from './room.ts';
@@ -426,6 +426,51 @@ export async function attachLessonMedia(
     targetType: 'lesson',
     targetId: row.id,
     details: { mediaId: media.id, bytes: file.buffer.byteLength },
+    ip: actor.ip,
+  });
+  return lessonDtoOf(await lessonById(db, lessonId));
+}
+
+/**
+ * Rattachement d'un média déjà téléversé en direct (navigateur → Blob, chiffré côté
+ * client). Le média doit appartenir à l'enseignant et être de la bonne nature ; il
+ * remplace l'ancien, qui quitte la base et le stockage.
+ */
+export async function attachLessonMediaFromExisting(
+  db: Db,
+  actor: TeachingActor,
+  lessonId: number,
+  which: 'video' | 'document',
+  mediaId: number,
+): Promise<TeachingLessonDto> {
+  const row = await lessonById(db, lessonId);
+  await assertCanTeach(db, actor, row.program_id);
+  const media = await findMedia(db, mediaId);
+  if (!media || media.status !== 'ready') throw notFound('Média introuvable ou incomplet.');
+  if (media.owner_id !== actor.id) throw forbidden('Ce média n’a pas été téléversé par votre compte.');
+  if (media.kind !== which) {
+    throw badRequest(
+      which === 'video'
+        ? 'Ce média n’est pas une vidéo (nature du fichier téléversé inattendue).'
+        : 'Ce média n’est pas un document (nature du fichier téléversé inattendue).',
+    );
+  }
+  const previousId = which === 'video' ? row.video_media_id : row.document_media_id;
+  await db.execute(
+    which === 'video'
+      ? 'UPDATE lessons SET video_media_id = $2, updated_at = now() WHERE id = $1'
+      : 'UPDATE lessons SET document_media_id = $2, document_title = $3, updated_at = now() WHERE id = $1',
+    which === 'video'
+      ? [row.id, media.id]
+      : [row.id, media.id, row.document_title ?? media.original_name.slice(0, 160)],
+  );
+  if (previousId) await deleteMedia(db, previousId);
+  await logAudit(db, {
+    actorId: actor.id,
+    action: which === 'video' ? 'lesson_video_attached' : 'lesson_document_attached',
+    targetType: 'lesson',
+    targetId: row.id,
+    details: { mediaId: media.id, bytes: media.size_bytes },
     ip: actor.ip,
   });
   return lessonDtoOf(await lessonById(db, lessonId));

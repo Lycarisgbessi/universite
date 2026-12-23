@@ -4,15 +4,17 @@ import zlib from 'node:zlib';
 import { dataPath } from '../config.ts';
 import type { Db } from '../db/client.ts';
 import { logger } from '../logger.ts';
+import { isBlobStorage, putObject } from '../storage/index.ts';
 
 /**
- * Sauvegarde quotidienne de la base : un fichier SQL comprimé, posé dans les données de
- * l'application, dont ne restent que les plus récents. Le déchargement vient de la base
- * elle-même : aucune commande extérieure n'est requise. La restauration rejoue le fichier
- * sur une base neuve (script fourni avec l'exploitation).
+ * Sauvegarde quotidienne de la base : un fichier SQL comprimé, posé dans le stockage de
+ * l'application (disque local ou Blob), dont ne restent que les plus récents. Le
+ * déchargement vient de la base elle-même : aucune commande extérieure n'est requise.
+ * La restauration rejoue le fichier sur une base neuve (script fourni avec l'exploitation).
  */
 
 const BACKUP_DIR = ['backups'];
+const BACKUP_PREFIX = 'backups/';
 const KEEP_DAYS = 14;
 
 const BACKUP_TABLES = [
@@ -78,10 +80,7 @@ export async function runBackup(
   now: Date = new Date(),
 ): Promise<{ file: string; bytes: number; tables: number }> {
   const day = now.toISOString().slice(0, 10);
-  const directory = dataPath(...BACKUP_DIR);
-  await fs.promises.mkdir(directory, { recursive: true });
   const fileName = `valmont-${day}.sql.gz`;
-  const target = path.join(directory, fileName);
 
   const header =
     `-- Sauvegarde Université Valmont du ${now.toISOString()}\n` +
@@ -104,17 +103,32 @@ export async function runBackup(
   chunks.push(Buffer.from('COMMIT;\n', 'utf8'));
 
   const gzipped = zlib.gzipSync(Buffer.concat(chunks), { level: 6 });
-  const temporary = `${target}.tmp`;
-  await fs.promises.writeFile(temporary, gzipped, { mode: 0o600 });
-  await fs.promises.rename(temporary, target);
+  await putObject(`${BACKUP_PREFIX}${fileName}`, gzipped);
 
   // Rétention : les sauvegardes de plus de quatorze jours s'effacent.
   const cutoff = Date.now() - KEEP_DAYS * 86_400_000;
-  for (const entry of await fs.promises.readdir(directory)) {
-    if (!entry.startsWith('valmont-') || !entry.endsWith('.sql.gz')) continue;
-    const full = path.join(directory, entry);
-    const stat = await fs.promises.stat(full);
-    if (stat.mtimeMs < cutoff) await fs.promises.rm(full, { force: true });
+  if (isBlobStorage()) {
+    const { list, del } = await import('@vercel/blob');
+    const stale: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix: BACKUP_PREFIX, cursor });
+      for (const blob of page.blobs) {
+        const name = blob.pathname;
+        if (!name.startsWith(`${BACKUP_PREFIX}valmont-`) || !name.endsWith('.sql.gz')) continue;
+        if (blob.uploadedAt.getTime() < cutoff) stale.push(name);
+      }
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    if (stale.length > 0) await del(stale);
+  } else {
+    const directory = dataPath(...BACKUP_DIR);
+    for (const entry of await fs.promises.readdir(directory)) {
+      if (!entry.startsWith('valmont-') || !entry.endsWith('.sql.gz')) continue;
+      const full = path.join(directory, entry);
+      const stat = await fs.promises.stat(full);
+      if (stat.mtimeMs < cutoff) await fs.promises.rm(full, { force: true });
+    }
   }
   logger.info({ file: fileName, bytes: gzipped.byteLength, tables }, 'Sauvegarde quotidienne réalisée');
   return { file: fileName, bytes: gzipped.byteLength, tables };
