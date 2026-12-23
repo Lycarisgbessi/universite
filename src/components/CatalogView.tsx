@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Search, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router';
+import heroStudentsLibrary from '../assets/images/real_hero_students_library.jpg';
 import { formatCurrencyGnf } from '../../shared/academicRules.ts';
 import type { ProgramDto } from '../../shared/api/programs.ts';
 
@@ -75,7 +76,7 @@ export function CatalogView({ programs, loading }: CatalogViewProps) {
           <div className="lg:col-span-6">
             <div className="h-72 sm:h-96 lg:h-full min-h-[340px] rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
               <img
-                src="/src/assets/images/real_hero_students_library.jpg"
+                src={heroStudentsLibrary}
                 alt="Étudiants universitaires africains travaillant sur ordinateur portable en salle d’étude"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
