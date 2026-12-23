@@ -5,14 +5,18 @@
 
 # Construit sur la plateforme (buildCommand), inutile en amont.
 dist/
-api/app.js
-api/cron/tasks.js
 
 # Développement, tests et documentation du dépôt.
 .git/
 tests/
 docs/
 .mimosa/
+
+# Sources des fonctions : seuls les bundles versionnés (api/app.js, api/cron/tasks.js)
+# partent sur la plateforme — le compilateur Vercel ne réécrit pas les imports « .ts ».
+api/app.ts
+api/cron/tasks.ts
+api/db.ts
 
 # Documents à la racine, README conservé.
 /*.md

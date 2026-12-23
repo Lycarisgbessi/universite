@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build && node scripts/build-functions.mjs && node scripts/migrate.ts",
+  "buildCommand": "npm run build && node scripts/migrate.ts",
   "outputDirectory": "dist",
   "rewrites": [{ "source": "/(.*)", "destination": "/api/app" }],
   "functions": {

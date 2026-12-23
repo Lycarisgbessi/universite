@@ -18,5 +18,5 @@ test-results/
 
 # Fonctions serverless assemblées
 /dist-server/
-/api/app.js
-/api/cron/tasks.js
+
+

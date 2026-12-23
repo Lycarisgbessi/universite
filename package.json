@@ -24,7 +24,8 @@
     "seed:demo": "node scripts/seed-demo.ts",
     "openapi": "node scripts/generate-openapi.ts",
     "restore": "node scripts/restore-backup.ts",
-    "load-test": "node scripts/load-test.ts"
+    "load-test": "node scripts/load-test.ts",
+    "build:functions": "node scripts/build-functions.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",
